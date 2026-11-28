@@ -28,6 +28,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Fixed
 
+- The key flood test now bounds the banner by a measured figure for a flooded loop pass, `FLOOD_ALLOWANCE_TICKS`. It failed once on raspi3b on a loaded CI host. With `-s` it prints its figures.
 - The game's seed and a password's salt wait 20 ms at most for a generator word, `UOS_RNG_LIMIT_US`, so a dead or slow generator cannot hold the loop until the hardware watchdog resets the terminal.
 - `SHOW SYSTEM` and the port's `state` say the card is `gone` once a file call meets an empty slot, where they kept saying `ok`. The device tests now read each Pi pin's level through `harness.pigpio`, and a new button test presses SELECT and BACK as pin levels in the password game.
 - The lore documents no longer claim a credential dump, MD5 passwords, a `MAIL` system or a network. They say they are fiction and link to the real docs.
