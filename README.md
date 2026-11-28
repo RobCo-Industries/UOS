@@ -14,7 +14,7 @@ The goal is a small real system in the style of the terminals of the Fallout gam
 - The holotape reader, the password game and the terminal menu run as screens. The shell opens each with `RUN HOLOTAPE`, `RUN HACK` and `RUN TERMINAL`. The game plays only at the login prompt, so `RUN HACK` from a session shows why it cannot start. See [docs/USER_MANUAL.md](docs/USER_MANUAL.md#the-terminal-menu).
 - `LOGIN <user>` asks only for that user's password. There is no mail.
 - The default card holds a user database, sample devices, a menu for OPER, word lists and holotapes. Their formats are in [docs/FORMATS.md](docs/FORMATS.md).
-- Nothing is validated on real hardware.
+- One run on a real board: on 2026-11-27 a Raspberry Pi Zero W booted the chain to the login prompt, with a serial line and no screen. Nobody has checked a login, a picture or a sound on hardware. See the [hardware checklist](docs/TESTING.md#hardware-checklist).
 
 ## Out of scope
 

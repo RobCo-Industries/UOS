@@ -1,6 +1,6 @@
 # Testing UOS
 
-Every test runs on the host or in QEMU. Nothing is validated on real hardware.
+Every test runs on the host or in QEMU. A real board has run the chain once, with a serial line and no screen: see the [hardware checklist](#hardware-checklist). Most rows of that checklist are still open.
 
 ## Host tests
 
@@ -237,7 +237,7 @@ The host test `test_screen.c` covers the order of `draw()` calls. Deliberate bre
 
 ## Hardware checklist
 
-No row below has run on a board yet. Every marker comes from a QEMU test. QEMU does not cover the Pi firmware, `config.txt`, the timing of a real card, real buttons or sound, so these rows are the first check of those parts.
+Four rows have run on a board, once, on a Raspberry Pi Zero W with a serial adapter and no screen: First stage, Boot agent, UOS login and Buttons. No row has passed in full, because nobody could check a See column without a screen. The other rows have not run. The Result column says what each row showed, and [Results](#results) has the run. Every marker comes from a QEMU test. QEMU does not cover the Pi firmware, `config.txt`, the timing of a real card, real buttons or sound, so these rows are the first check of those parts.
 
 ### What you need
 
@@ -259,22 +259,24 @@ See [A real card](BUILD.md#a-real-card). The users and their passwords are in [D
 
 ### Rows
 
+The Result column holds one of three things. `Markers seen`: the row ran as its Do column says and every marker of its Proof column came on the serial line, with no screen to check the See column. `In part`: the cell says what came and what is open. `Not run`: no board has tried the row.
+
 | Row | Do | See | Proof | Result |
 |---|---|---|---|---|
-| First stage | Power on | RETROS-BIOS's self test on the screen, then the power-on beep | `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | |
-| Boot agent | Wait | The agent's menu with the entries of `BOOT.CFG` and a countdown, then UOS starts | `@RC stage=bootagent ev=entries`, `ev=countdown state=start`, `ev=choose name=UOS via=timeout`, `ev=jump` | |
-| UOS login | Wait for the login screen | `USERNAME:` | `@RC stage=uos ev=handoff trusted=1 prev=2`, `ev=ready screen=login`, `ev=sessdb result=ok users=3` | |
-| Login | Log in as `GUEST` on the serial line | The shell banner and the prompt | `@RC stage=uos ev=session state=start user=GUEST how=login`, `ev=session screen=shell` | |
-| Shell | Type `SHOW SYSTEM`, `DIRECTORY` and `TYPE NOTICE.TXT`, then `LOGOUT` | Each command's output | `@RC stage=uos ev=sh state=prompt kind=cmd` after each, then `ev=session state=end` | |
-| Game by key | Leave `USERNAME:` empty and press F2 | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | |
-| Generator | Leave `USERNAME:` empty and press F2 to start the password game | Nothing special on screen | `@RC stage=uos ev=hack op=seed src=hw rc=0` | |
-| Game by button | Leave `USERNAME:` empty and press BACK, keyboard closed | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | |
-| Buttons | At `USERNAME:`, press DOWN, then RIGHT, then SELECT | DOWN opens the on-screen keyboard, RIGHT moves its highlight, SELECT types `B` after `USERNAME:` | `@RC stage=uos ev=buttons result=active`, then `ev=osk state=open` | |
-| Device by the shell | As `GUEST`, type `DEVICE LIGHT1 ON` in the shell | The LED lights | `@RC stage=uos ev=dev name=LIGHT1 state=ON` | |
-| Device by the menu | Log in as `OPER`, which lands in the terminal menu, and pick `Yard lights on or off` | The LED goes dark | `@RC stage=uos ev=session screen=menu`, `ev=tui act=device result=ok`, `ev=dev name=LIGHT1 state=OFF` | |
-| Maintenance | As `ADMIN`, type `SET HALT RESTART /MAINTENANCE`. On the agent's maintenance screen, move to the fourth action, "Start the maintenance image", and select it | `MAINTENANCE REQUESTED FOR THE NEXT START.`, the agent's maintenance screen with no countdown, then `TERMINAL MAINTENANCE` | `@RC stage=uos ev=maint_req op=write result=written`, `@RC stage=bootagent ev=maint_open why=request`, `ev=choose name=MAINT`, `@RC stage=maint ev=ready` | |
-| Diagnostics | Press a key in the agent's countdown, move to `DIAG` and press Enter. In the image, press `A` to run all | The diagnostics image starts and waits. After `A` it runs its checks | `@RC stage=diag ev=ready`, then `ev=diag_done` after run all | |
-| Sound | Set `[audio] sound = on` in `UOS.CFG`, restart, type a wrong then a right password | A low sound, then a short rising one | `@RC stage=uos ev=sound result=on` | |
+| First stage | Power on | RETROS-BIOS's self test on the screen, then the power-on beep | `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part, 2026-11-27. All four markers came in four boots of four. Not checked: the screen, the beep by ear. The self test's `rng` probe failed. |
+| Boot agent | Wait | The agent's menu with the entries of `BOOT.CFG` and a countdown, then UOS starts | `@RC stage=bootagent ev=entries`, `ev=countdown state=start`, `ev=choose name=UOS via=timeout`, `ev=jump` | Markers seen, 2026-11-27, in two boots. Not checked: the screen. |
+| UOS login | Wait for the login screen | `USERNAME:` | `@RC stage=uos ev=handoff trusted=1 prev=2`, `ev=ready screen=login`, `ev=sessdb result=ok users=3` | Markers seen, 2026-11-27, in three boots. `USERNAME:` came on the serial line. Not checked: the screen. |
+| Login | Log in as `GUEST` on the serial line | The shell banner and the prompt | `@RC stage=uos ev=session state=start user=GUEST how=login`, `ev=session screen=shell` | Not run |
+| Shell | Type `SHOW SYSTEM`, `DIRECTORY` and `TYPE NOTICE.TXT`, then `LOGOUT` | Each command's output | `@RC stage=uos ev=sh state=prompt kind=cmd` after each, then `ev=session state=end` | Not run |
+| Game by key | Leave `USERNAME:` empty and press F2 | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
+| Generator | Leave `USERNAME:` empty and press F2 to start the password game | Nothing special on screen | `@RC stage=uos ev=hack op=seed src=hw rc=0` | Not run |
+| Game by button | Leave `USERNAME:` empty and press BACK, keyboard closed | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
+| Buttons | At `USERNAME:`, press DOWN, then RIGHT, then SELECT | DOWN opens the on-screen keyboard, RIGHT moves its highlight, SELECT types `B` after `USERNAME:` | `@RC stage=uos ev=buttons result=active`, then `ev=osk state=open` | In part, 2026-11-27, with hand-held wires for buttons. Both markers came. One touch opened the keyboard and SELECT typed `A`. Not checked: RIGHT, the highlight, `B`. |
+| Device by the shell | As `GUEST`, type `DEVICE LIGHT1 ON` in the shell | The LED lights | `@RC stage=uos ev=dev name=LIGHT1 state=ON` | Not run |
+| Device by the menu | Log in as `OPER`, which lands in the terminal menu, and pick `Yard lights on or off` | The LED goes dark | `@RC stage=uos ev=session screen=menu`, `ev=tui act=device result=ok`, `ev=dev name=LIGHT1 state=OFF` | Not run |
+| Maintenance | As `ADMIN`, type `SET HALT RESTART /MAINTENANCE`. On the agent's maintenance screen, move to the fourth action, "Start the maintenance image", and select it | `MAINTENANCE REQUESTED FOR THE NEXT START.`, the agent's maintenance screen with no countdown, then `TERMINAL MAINTENANCE` | `@RC stage=uos ev=maint_req op=write result=written`, `@RC stage=bootagent ev=maint_open why=request`, `ev=choose name=MAINT`, `@RC stage=maint ev=ready` | Not run |
+| Diagnostics | Press a key in the agent's countdown, move to `DIAG` and press Enter. In the image, press `A` to run all | The diagnostics image starts and waits. After `A` it runs its checks | `@RC stage=diag ev=ready`, then `ev=diag_done` after run all | Not run |
+| Sound | Set `[audio] sound = on` in `UOS.CFG`, restart, type a wrong then a right password | A low sound, then a short rising one | `@RC stage=uos ev=sound result=on` | Not run |
 
 The diagnostics markers come from MFBootAgent's tests. The others come from `test_chain_terminal.py`, `test_chain_maint.py`, `test_buttons.py`, `test_hack.py`, `test_dev.py` and `test_sound.py`. QEMU has no sound, so the sound row is the first time anyone listens to it on a board.
 
@@ -282,3 +284,90 @@ The diagnostics markers come from MFBootAgent's tests. The others come from `tes
 
 | Date | Board | Commit | Rows run | Result |
 |---|---|---|---|---|
+| 2026-11-27 | Raspberry Pi Zero W rev 1.1, `0x009000c1` | UOS `af85024`, MFBootAgent `f7fcc2e`, RETROS-BIOS `71c24f3`, RobCo-Core `300e5a3` | First stage, Boot agent, UOS login, Buttons | Serial only, no screen. Two rows with markers seen, two in part, one fault in the BIOS self test. See [the run](#zero-w-11-serial-only-2026-11-27). |
+
+#### Zero W 1.1, serial only, 2026-11-27
+
+| Item | Value |
+|---|---|
+| Board | Raspberry Pi Zero W rev 1.1, BCM2835, revision code `0x009000c1` |
+| Images | RETROS-BIOS `71c24f3`, MFBootAgent `f7fcc2e`, UOS `af85024`, each built on RobCo-Core `300e5a3` |
+| Firmware | `bootcode.bin`, `start.elf` and `fixup.dat` from tag `1.20260915`, SHA-256 checked |
+| Card | One FAT32 partition, MBR. Files from `make bootdir` with `MAINT.SYS` and `DIAG.SYS`, so the menu had three entries |
+| Serial | CP2102 adapter, 3.3 V, header pins 6, 8 and 10, 115200 8N1 |
+| Screen | None connected |
+| Buttons | No switches. A jumper wire touched by hand from a button's pin to ground stood for a press |
+
+The board booted four times. Three boots ran to the login prompt. The fourth stayed at the agent's menu, where a button had stopped the countdown.
+
+The lines that carry the proof, from one boot that ran to the login prompt. Other lines are left out:
+
+```
+@RC stage=bios ev=boot midr=0x410fb767 soc=bcm2835 base=0x20000000 board_rev=0x009000c1 mem=0x1c000000 entry_mode=svc version=0.1.0
+@RC stage=bios ev=selfcheck rc=ok size=119828
+@RC stage=bios ev=post name=rng result=fail rc=-2
+@RC stage=bios ev=post_done result=ok ok=6 fail=1 absent=1 skipped=0 us=495694
+@RC stage=bios ev=settings delay_ms=1000 beep=1 scheme=green
+@RC stage=bios ev=beep state=played rc=0
+@RC stage=bios ev=load path=/ROBCO/MFBOOT.SYS size=87956 crc=0xbaf02b3b addr=0x00200000 name=MFBOOT
+@RC stage=bios ev=jump entry=0x00200000
+@RC stage=bootagent ev=handoff trusted=1
+@RC stage=bootagent ev=input serial=0 mini=0 script=0 gpio=0 buttons=active repeat=0 live=serial,gpio,script
+@RC stage=bootagent ev=selfcheck rc=ok size=87956
+@RC stage=bootagent ev=entries count=3 default=UOS timeout=3
+@RC stage=bootagent ev=countdown state=start seconds=3
+@RC stage=bootagent ev=choose index=1 name=UOS path=/ROBCO/UOS.SYS via=timeout
+@RC stage=bootagent ev=load path=/ROBCO/UOS.SYS size=407476 crc=0xd853bafb addr=0x00400000 name=UOS subtype=0
+@RC stage=bootagent ev=jump entry=0x00400000 name=UOS
+@RC stage=uos ev=handoff trusted=1 prev=2 flags=0x00000004
+@RC stage=uos ev=board midr=0x410fb767 soc=bcm2835 base=0x20000000 rev=0x009000c1
+@RC stage=uos ev=mmu result=on rc=0
+@RC stage=uos ev=selfcheck rc=ok
+@RC stage=uos ev=mount result=ok lba=8192
+@RC stage=uos ev=buttons result=active rc=0 setting=1 repeat=0 ticks=10
+@RC stage=uos ev=sessdb result=ok users=3 iterations=2000 why=none rec=-1
+@RC stage=uos ev=hack op=rng result=hw rc=0
+@RC stage=uos ev=ready screen=login card=ok rtc=0 banner=51
+@RC stage=uos ev=login state=user rc=0
+USERNAME:
+```
+
+From a later boot, with wires on the button pins. Other lines are left out:
+
+```
+@RC stage=bootagent ev=countdown state=start seconds=3
+@RC stage=bootagent ev=select index=2 name=MAINT
+@RC stage=bootagent ev=countdown state=stopped
+@RC stage=bootagent ev=select index=3 name=DIAG
+@RC stage=bootagent ev=select index=2 name=MAINT
+@RC stage=bootagent ev=select index=1 name=UOS
+@RC stage=bootagent ev=choose index=1 name=UOS path=/ROBCO/UOS.SYS via=key
+@RC stage=uos ev=osk state=open password=0
+USERNAME: A
+```
+
+On this board, this run confirms:
+
+- The firmware loads `RETROS.IMG` with the `config.txt` that `make bootdir` writes, and the BIOS starts in SVC mode.
+- The three stages hand off on a real card. The BIOS loads `/ROBCO/MFBOOT.SYS`, the agent loads `/ROBCO/UOS.SYS`, and both later stages print `handoff trusted=1`.
+- Each stage's self check reads `rc=ok`.
+- UOS turns the MMU on, mounts the card, finds three users and reaches `ev=ready screen=login`.
+- With no wire on a button pin, the agent prints `buttons=active`, UOS prints `buttons result=active`, and the agent's countdown runs out by itself. So no line reads pressed: the internal pull-ups hold the lines high.
+- On the agent's menu, a wire on DOWN stops the countdown and moves the bar, UP moves it back, and SELECT boots the entry with `via=key`.
+- A held DOWN and a held UP each moved the bar a second time, 0.499 s and 0.501 s after the first move, by the computer's clock on the serial line. MFBootAgent's documents say 500 ms. It is one sample each.
+- At `USERNAME:` a wire touch opens the on-screen keyboard, and SELECT types `A`.
+
+This run does not show:
+
+- Any picture. No screen was connected. `ev=post name=video result=ok` came all the same, so that marker does not prove a picture.
+- The beep. `ev=beep state=played` is the driver's word. Nobody listened.
+- LEFT, RIGHT and BACK, and the keyboard's highlight and arrows.
+- A login, the shell, the game, a device, the maintenance road, the diagnostics image, or sound.
+- The debounce with real switches. A wire tip held by hand bounces more than a switch, and one touch typed two letters once. That says nothing for or against the debounce.
+- A random word from the hardware generator. `hack op=rng result=hw rc=0` only says that `rng_init()` returned 0.
+- Any other board.
+
+Two things went wrong:
+
+- The BIOS self test reported the generator as failed in each of the four boots, `ev=post name=rng result=fail rc=-2`. The probe does not stop the boot. RETROS-BIOS has changed since, and that change has not run on a board. Its [hardware checklist](https://github.com/RobCo-Industries/RETROS-BIOS/blob/main/docs/TESTING.md#hardware-checklist) has the record.
+- In the first boot one marker arrived damaged. Four bytes came in place of the five of `post ` in the `fat` probe's line. The other three boots arrived whole. The cause is not known.

@@ -1,6 +1,6 @@
 # Building UOS
 
-Nothing here is validated on real hardware.
+Only [A real card](#a-real-card) has been tried on real hardware, once.
 
 ## Tools
 
@@ -67,7 +67,7 @@ make bootdir DIR=path/to/dir RETROS_IMG=path/to/RETROS.IMG MFBOOT_SYS=path/to/MF
 
 This runs `make sdimage CHAIN=1` and copies its staged files into `DIR`, plus the Pi firmware files `bootcode.bin`, `start.elf` and `fixup.dat` from RobCo-Core's `tools/fetch_firmware.sh`. `DIR` gets `RETROS.IMG`, its `config.txt`, the `ROBCO` folder with `MFBOOT.SYS`, `UOS.SYS` and `BOOT.CFG`, and the `UOS` tree from `card/`. `MAINT_SYS`, `DIAG_SYS`, `BOOT_CFG` and `CARD_NOTE` work as for the chain image. Without `RETROS_IMG` or `MFBOOT_SYS` it stops: UOS alone cannot start on a real board.
 
-Copy the files to the root of a FAT32 card. The target writes a folder. It never formats a card and never writes a device. `FIRMWARE=0` leaves the firmware out, for a card that already has it and for the tests. No card from this target has booted a board yet.
+Copy the files to the root of a FAT32 card. The target writes a folder. It never formats a card and never writes a device. `FIRMWARE=0` leaves the firmware out, for a card that already has it and for the tests. A card from this target booted a Raspberry Pi Zero W on 2026-11-27: see the [results](TESTING.md#results).
 
 | Variable | Effect |
 |---|---|
