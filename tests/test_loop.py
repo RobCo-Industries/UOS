@@ -95,16 +95,19 @@ def test_keys_flood_during_the_banner(board, uos_image, need_mtools, tmp_path):
             time.sleep(0.1)
         up = dict(f.split("=", 1) for f in answer(vm, "uptime")[0].split()[1:])
         shown = vm.serial.count("ev=key ")
+        evq_dropped = int(up["dropped"])
         # Figures for `-s`: how late the banner was, the keys shown before
         # and after it, the keys the input layer took and refused, and how
         # long the flood lasted.
         head, _, tail = vm.serial.partition("@RC stage=uos ev=ready ")
         print(f"\nflood board={board} banner={banner} late={banner - BANNER_TICKS} "
               f"keys_before={head.count('ev=key ')} keys_after={tail.count('ev=key ')} "
-              f"pushed={pushed} in_dropped={stats['dropped']} "
+              f"pushed={pushed} in_dropped={stats['dropped']} evq_dropped={evq_dropped} "
               f"flood_ticks={int(up['ticks']) - int(up['start'])}")
         assert banner >= BANNER_TICKS, ready
         assert shown == pushed, f"keys shown {shown}, accepted {pushed}"
+        # The loop queues time before input, so the queue never refuses an event.
+        assert evq_dropped == 0, up
         # The services started and kept ticking through the flood.
         assert [m["rc"] for m in events(vm, "service")] == ["0"] * len(SERVICES), vm.serial
         # The last service tick came after the banner deadline.
