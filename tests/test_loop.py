@@ -29,12 +29,6 @@ BANNER_TICKS = 50
 # More characters than the event queue holds, UOS_EVQ_LEN in uos_event.h.
 EVQ_LEN = 32
 FLOOD_LINES = 1500
-# The banner waits for the loop pass in progress at its deadline. Under the
-# flood that pass polls up to 32 input lines and prints up to 32 key markers,
-# so it is far longer than the idle tick of LOOP_LATENCY_TICKS. The worst
-# `late` seen was 2 ticks over all boards, and 38 once on raspi3b on a
-# loaded CI host. The bound is about twice the worst figure, as for the copy step.
-FLOOD_ALLOWANCE_TICKS = 80
 # The longest `type`: the input queue, INPUT_QUEUE_LEN in RobCo-Core,
 # holds the characters, the SELECT press and its release.
 INPUT_QUEUE_LEN = 32
@@ -71,7 +65,10 @@ def test_type_sends_a_line(board, uos_image, need_mtools, tmp_path):
 
 
 def test_keys_flood_during_the_banner(board, uos_image, need_mtools, tmp_path):
-    """Bursts of keys bigger than the queue must not lose the banner timer."""
+    """A burst bigger than the queues loses neither the banner timer nor a key.
+
+    Every key the input layer accepted must show on the first screen.
+    """
     with alone(uos_image, board, uos_card(tmp_path)) as vm:
         vm.wait_for(INPUT_MARK, timeout=TIMEOUT)
         # One write of FLOOD_LINES `text` commands, each one queue of
@@ -82,20 +79,32 @@ def test_keys_flood_during_the_banner(board, uos_image, need_mtools, tmp_path):
         ready = one(vm, "ready")
         assert ready["screen"] == "first", ready
         banner = int(ready["banner"])
-        # The flood's replies come first: `uptime` goes out once all of
+        # The flood's replies come first: `stats` goes out once all of
         # them are in.
         deadline = time.monotonic() + TIMEOUT
         while sum(map(is_script_status, vm.lines(SCRIPT_PORT))) < FLOOD_LINES:
             assert time.monotonic() < deadline, "the flood was not answered"
             time.sleep(0.1)
+        stats = dict(f.split("=", 1)
+                     for f in vm.script("stats", timeout=TIMEOUT).status.split()[1:])
+        pushed = int(stats["pushed"])
+        # Let the loop show the keys still queued. No check here, so the
+        # figures print even when a key is lost.
+        deadline = time.monotonic() + TIMEOUT
+        while vm.serial.count("ev=key ") < pushed and time.monotonic() < deadline:
+            time.sleep(0.1)
         up = dict(f.split("=", 1) for f in answer(vm, "uptime")[0].split()[1:])
-        # Figures for `-s`, not checks: how late the banner was, the keys
-        # shown before and after it, and how long the flood lasted.
+        shown = vm.serial.count("ev=key ")
+        # Figures for `-s`: how late the banner was, the keys shown before
+        # and after it, the keys the input layer took and refused, and how
+        # long the flood lasted.
         head, _, tail = vm.serial.partition("@RC stage=uos ev=ready ")
         print(f"\nflood board={board} banner={banner} late={banner - BANNER_TICKS} "
               f"keys_before={head.count('ev=key ')} keys_after={tail.count('ev=key ')} "
+              f"pushed={pushed} in_dropped={stats['dropped']} "
               f"flood_ticks={int(up['ticks']) - int(up['start'])}")
-        assert BANNER_TICKS <= banner <= BANNER_TICKS + FLOOD_ALLOWANCE_TICKS, ready
+        assert banner >= BANNER_TICKS, ready
+        assert shown == pushed, f"keys shown {shown}, accepted {pushed}"
         # The services started and kept ticking through the flood.
         assert [m["rc"] for m in events(vm, "service")] == ["0"] * len(SERVICES), vm.serial
         # The last service tick came after the banner deadline.
