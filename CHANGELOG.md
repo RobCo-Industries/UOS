@@ -45,7 +45,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Changed
 
-- RobCo-Core moved to `9f45fcc`. Its RNG driver waits for a word by time, up to 3 s on the system timer, where it gave up after a million status reads. A real generator gives no word while it warms up after its start, so the seed of the password game and a password salt can now wait for it. Its audio driver changes its gain without a jump.
+- RobCo-Core moved to `157d496`. Its RNG driver waits for a word by time, where it gave up after a million status reads: a real generator gives no word while it warms up after its start. It also has reads that take the caller's time limit, `rng_read_within()` and `rng_u32_within()`. Its audio driver changes its gain without a jump.
 - RobCo-Core moved to `300e5a3`. Its `tools/sfx_table.py` takes `--bed NAME`, a loop under the other sounds, and then writes the length and CRC-32 of each one-shot's head and rest. The fan uses it.
 - RobCo-Core moved to `c0bee99`. It brings the audio preview tool, `tools/audio_preview.py`, and a `loop=1` field on the trace line of a looped play. UOS plays no looped sample yet, so its trace lines do not change.
 - RobCo-Core moved to `815e1fc`. Its audio driver now plays samples up to 37500 Hz, rests the pin at the midpoint with `audio_rest_mid()`, plays one overlay over a play, and centres tones after that ramp.
