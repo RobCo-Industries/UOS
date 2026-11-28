@@ -5,7 +5,8 @@
  *   - A password is read masked with con_read_line(CON_RL_MASK), never
  *     from the command line, never stored in the history, never in a
  *     marker. Every copy is wiped when the command ends.
- *   - Salts come from the hardware RNG. No RNG: the change is refused.
+ *   - Salts come from the hardware RNG, which waits UOS_RNG_LIMIT_US at
+ *     most. No RNG or no word in time: the change is refused.
  *   - The new database is built in memory from the session's copy, written
  *     whole with vfs_sys_write_all() (the library's atomic write), then
  *     the session service reads it again with sess_reload().
@@ -60,7 +61,7 @@ static int salt(uint8_t out[UAF_SALT_SIZE])
     if (rng_ok < 0) {
         rng_ok = rng_init() == 0 ? 1 : 0;
     }
-    return rng_ok == 1 && rng_read(out, UAF_SALT_SIZE) == 0 ? 0 : -1;
+    return rng_ok == 1 && rng_read_within(out, UAF_SALT_SIZE, UOS_RNG_LIMIT_US) == 0 ? 0 : -1;
 }
 
 /* Writes `work` to the card and reloads it. 0, or 1 after sh_end(). */

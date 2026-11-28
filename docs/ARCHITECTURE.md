@@ -811,7 +811,7 @@ The session service decides who may play, with `lg_hack_allowed()`: the game mus
 
 A loss locks the terminal with the login's own lock and lockout screen, for `[hack] lockout_s`. There is one lock state: `lk_lock()` sets it with the game's length, and the login's own failures keep theirs. A reboot clears it, as it clears the login's.
 
-The word list is read with `vfs_sys_read_all()`: `/UOS/WORDS` is SYSTEM-only, and the game runs with nobody logged in. The seed comes from the hardware generator, `rng_u32()`; when `rng_init()` fails, from the microsecond timer, and the `hack op=rng` marker says which. The board is drawn on the screen only. The PL011 gets the markers and the result lines, never the board, so no unguessed word reaches it.
+The word list is read with `vfs_sys_read_all()`: `/UOS/WORDS` is SYSTEM-only, and the game runs with nobody logged in. The seed comes from the hardware generator, `rng_u32_within()`, which waits at most `UOS_RNG_LIMIT_US`, 20 ms, for a word. The hardware watchdog is kicked from the main loop only, so a longer wait could reset the terminal. When `rng_init()` failed at the start of the service, or no word comes within the limit, the seed comes from the microsecond timer and `hack op=seed` says `src=timer`. The `hack op=rng` marker gives `rng_init()`'s result once, and `hack op=seed` gives the source of each game's seed, never the seed itself. The board is drawn on the screen only. The PL011 gets the markers and the result lines, never the board, so no unguessed word reaches it.
 
 ### Devices
 

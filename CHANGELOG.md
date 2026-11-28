@@ -6,6 +6,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Added
 
+- The marker `hack op=seed src=<hw|timer|fixed> rc=` at each game start says where the game's seed came from, and never carries the seed. A failed generator read now shows on the serial line as `src=timer`. `tests/test_hack.py` checks `src=hw` and `src=fixed`.
 - `CARD_NOTE=<file>` puts that file on the card as `/ROBCO/VERSIONS.TXT`, for `make sdimage` with or without `CHAIN=1` and for `make bootdir`. `tests/tools/test_card_note.py` checks it.
 - `make bootdir DIR=<path>` writes the files of a real card for the whole chain into a folder: the files of `make sdimage CHAIN=1` plus the Pi firmware, which `FIRMWARE=0` leaves out. It keeps `UOSBOOT.LST` with a hash per file, so a re-run on a card in use replaces only unchanged files, keeps changed ones such as the user database unless `REPLACE=1`, and leaves the terminal's own files alone. `tests/tools/test_bootdir.py` checks it. `docs/TESTING.md` gets a hardware checklist; no row has run on a board yet.
 - `tests/test_chain_maint.py` walks the maintenance road on the chain card: UOS asks, the boot agent starts the real maintenance image, a tool runs, and the next boot is a normal one.
@@ -26,6 +27,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Fixed
 
+- The game's seed and a password's salt wait 20 ms at most for a generator word, `UOS_RNG_LIMIT_US`, so a dead or slow generator cannot hold the loop until the hardware watchdog resets the terminal.
 - `SHOW SYSTEM` and the port's `state` say the card is `gone` once a file call meets an empty slot, where they kept saying `ok`. The device tests now read each Pi pin's level through `harness.pigpio`, and a new button test presses SELECT and BACK as pin levels in the password game.
 - The lore documents no longer claim a credential dump, MD5 passwords, a `MAIL` system or a network. They say they are fiction and link to the real docs.
 - A terminal with panel buttons and no keyboard can now log in and start the password game. At an empty `USERNAME:` with the on-screen keyboard closed, the BACK button starts the game, as F2 does. Any other button opens the keyboard. A BACK from the serial line does not start it. The user manual says so. The session page no longer says `SECURITY` skips the password game's lockout.
@@ -44,6 +46,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Changed
 
+- RobCo-Core moved to `157d496`. Its RNG driver waits for a word by time, where it gave up after a million status reads: a real generator gives no word while it warms up after its start. It also has reads that take the caller's time limit, `rng_read_within()` and `rng_u32_within()`. Its audio driver changes its gain without a jump.
 - RobCo-Core moved to `300e5a3`. Its `tools/sfx_table.py` takes `--bed NAME`, a loop under the other sounds, and then writes the length and CRC-32 of each one-shot's head and rest. The fan uses it.
 - RobCo-Core moved to `c0bee99`. It brings the audio preview tool, `tools/audio_preview.py`, and a `loop=1` field on the trace line of a looped play. UOS plays no looped sample yet, so its trace lines do not change.
 - RobCo-Core moved to `815e1fc`. Its audio driver now plays samples up to 37500 Hz, rests the pin at the midpoint with `audio_rest_mid()`, plays one overlay over a play, and centres tones after that ramp.

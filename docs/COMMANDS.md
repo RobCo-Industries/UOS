@@ -169,7 +169,7 @@ Format: `SET DEFAULT folder`. Changes the current folder for the session. The fo
 
 ### SET PASSWORD
 
-Format: `SET PASSWORD`. Asks `Old password:`, `New password:` and `Verification:`, each masked with `*`. The new password is 1 to 32 printable characters. The change is written to `SYSUAF.DAT` with a fresh salt from the hardware RNG, and the session service reads the file again. Messages: `%SET-S-PWDSET, password changed`, `%SET-E-BADPWD`, `%SET-E-PWDNOTVER`, `%UAF-E-IVPWD`, `%UAF-E-UAFERR`.
+Format: `SET PASSWORD`. Asks `Old password:`, `New password:` and `Verification:`, each masked with `*`. The new password is 1 to 32 printable characters. The change is written to `SYSUAF.DAT` with a fresh salt from the hardware RNG, and the session service reads the file again. The salt read waits 20 ms at most. With no generator or no word in time the password stays as it was and the command ends with `%UAF-E-UAFERR, the user database cannot be changed`. Messages: `%SET-S-PWDSET, password changed`, `%SET-E-BADPWD`, `%SET-E-PWDNOTVER`, `%UAF-E-IVPWD`, `%UAF-E-UAFERR`.
 
 ### SET TERMINAL
 
