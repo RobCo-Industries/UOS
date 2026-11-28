@@ -131,7 +131,7 @@ The game plays only when nobody is logged in and the login's user name prompt is
 | The win or loss is refused after the pause | Pops itself, `done(LEFT)`, the prompt restarts | Cannot happen |
 | Logout or idle timeout | Cannot happen: nobody is logged in | `sess_logout()` removes every screen above the bottom one, the login comes back |
 
-The call order on start: `sess_hack_check()`, then `hg_config()` from `[hack]`, a seed from `rng_u32()`, `hk_pick_length()`, `vfs_sys_read_all("/UOS/WORDS/Wnn.TXT")`, `hk_list_parse()`, `hk_pick()`, `hk_game_init()` with 100 ticks per second, then the list's buffer is freed. `hk_list_t` and `hk_game_t` are static. Both are cleared when the screen leaves.
+The call order on start: `sess_hack_check()`, then `hg_config()` from `[hack]`, a seed from `rng_u32_within()` with a 20 ms limit, `UOS_RNG_LIMIT_US`, or from the timer when no word comes in time, `hk_pick_length()`, `vfs_sys_read_all("/UOS/WORDS/Wnn.TXT")`, `hk_list_parse()`, `hk_pick()`, `hk_game_init()` with 100 ticks per second, then the list's buffer is freed. `hk_list_t` and `hk_game_t` are static. Both are cleared when the screen leaves.
 
 Layout, 80 columns:
 
@@ -169,8 +169,8 @@ None names the password before the game ends.
 | Marker | When |
 |---|---|
 | `hack op=rng result=<hw\|fallback> rc=` | At start of the service: `rng_init()`'s result |
-| `hack op=seed src=<hw\|timer\|fixed> rc=` | Each game start, after the refusal and `[hack]` checks: where the seed came from. `hw` with `rc=0` when `rng_u32()` gave a word. `timer` with the failed read's return, or `rng_init()`'s when the service has no generator. `fixed` with `rc=0` for the test-only `hack seed`. It never carries the seed |
-| `hack op=start result=<ok\|refused\|nocard\|nolist\|badlist\|nomem\|config> why= len= words= attempts= difficulty= lockout_s= seed=<hw\|fixed> line=` | A game starts or cannot |
+| `hack op=seed src=<hw\|timer\|fixed> rc=` | Each game start, after the refusal and `[hack]` checks: where the seed came from. `hw` with `rc=0` when `rng_u32_within()` gave a word within `UOS_RNG_LIMIT_US`. `timer` with the failed read's return, or `rng_init()`'s when the service has no generator. `fixed` with `rc=0` for the test-only `hack seed`. It never carries the seed |
+| `hack op=start result=<ok\|refused\|nocard\|nolist\|badlist\|nomem\|config> why= len= words= attempts= difficulty= lockout_s= seed=<hw\|timer\|fixed> line=` | A game starts or cannot. `seed=` is the source that `hack op=seed` gave |
 | `hack op=guess word= result=<denied\|win\|lockout> likeness= attempts=` | A guess. The screen shows the same word and likeness |
 | `hack op=bracket result=<dud\|reset> attempts=` | A bracket pair was used |
 | `hack op=end result=<won\|lost\|left>` | The game ends |

@@ -22,6 +22,16 @@
 /* Ticks for `ms` milliseconds, rounded up. */
 #define UOS_MS_TO_TICKS(ms)     (((uint32_t)(ms) * UOS_TICK_HZ + 999u) / 1000u)
 
+/*
+ * Longest wait for a hardware RNG word in the main loop, in microseconds:
+ * the game's seed and a password's salt. The hardware watchdog is kicked
+ * from the loop every quarter of its timeout, so at the smallest timeout,
+ * 1000 ms, a loop pass starts with at least 740 ms left: 1000 less a
+ * 250 ms period and one 10 ms tick of lateness. 20 ms is far under that and
+ * leaves the rest of the pass, a hash or a card read, room to finish.
+ */
+#define UOS_RNG_LIMIT_US        20000u
+
 /* ---- Markers and text ------------------------------------------------- */
 
 /* Prints "@RC stage=uos ev=<fmt>" as one line on the PL011. Any context.

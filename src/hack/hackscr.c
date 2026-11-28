@@ -22,7 +22,7 @@
  *   hack op=rng result=<hw|fallback> rc=
  *   hack op=seed src=<hw|timer|fixed> rc=   never the seed itself
  *   hack op=start result=<ok|refused|nocard|nolist|badlist|nomem|config> why= len= words=
- *        attempts= difficulty= lockout_s= seed=<hw|fixed>
+ *        attempts= difficulty= lockout_s= seed=<hw|timer|fixed>
  *   hack op=guess word=<WORD> result=<denied|win|lockout> likeness= attempts=
  *   hack op=bracket result=<dud|reset> attempts=
  *   hack op=end result=<won|lost|left>
@@ -172,25 +172,26 @@ static void say(const char *text)
  * The seed of a new game. Prints hack op=seed with its source, never the
  * seed: no unguessed word may reach the serial line.
  */
-static uint32_t seed_now(int *fixed)
+/* The seed for a game. *src is "hw", "timer" or "fixed". */
+static uint32_t seed_now(const char **src)
 {
     uint32_t seed = 0;
     int rc;
 
 #if defined(UOS_TEST_HOOKS) && UOS_TEST_HOOKS
     if (hg.fixed) {
-        *fixed = 1;
+        *src = "fixed";
         UOS_MARK("hack op=seed src=fixed rc=0");
         return hg.seed;
     }
 #endif
-    *fixed = 0;
-    rc = hg.rng_hw ? rng_u32(&seed) : hg.rng_rc;
+    rc = hg.rng_hw ? rng_u32_within(&seed, UOS_RNG_LIMIT_US) : hg.rng_rc;
     if (rc != 0) {
         /* No generator or no word: the time since boot, in microseconds. */
         seed = (uint32_t)timer_now_us() ^ (uos_ticks() << 16);
     }
-    UOS_MARK("hack op=seed src=%s rc=%d", rc == 0 ? "hw" : "timer", rc);
+    *src = rc == 0 ? "hw" : "timer";
+    UOS_MARK("hack op=seed src=%s rc=%d", *src, rc);
     return seed;
 }
 
@@ -204,7 +205,8 @@ static int start_game(void)
     char *buf = NULL;
     size_t blen = 0;
     unsigned len;
-    int fixed, rc, hk = HK_OK, refused;
+    const char *src = "hw";
+    int rc, hk = HK_OK, refused;
 
     refused = lg_hack_where((lg_hack_t)sess_hack_check(), hg.on_top);
     if (refused != LG_HACK_OK) {
@@ -218,7 +220,7 @@ static int start_game(void)
         (void)hg_start_text(HG_START_CONFIG, NULL, hg.msg, sizeof(hg.msg));
         return -1;
     }
-    hk_rng_seed(&rng, seed_now(&fixed));
+    hk_rng_seed(&rng, seed_now(&src));
     len = hk_pick_length(diff, &rng);
     (void)hg_words_path(len, hg.path, sizeof(hg.path));
     rc = vfs_sys_read_all(hg.path, WORDS_FILE_MAX, &buf, &blen);
@@ -239,7 +241,7 @@ static int start_game(void)
              "lockout_s=%u seed=%s line=%u",
              hg_start_name(res), rc != VFS_OK ? vfs_strerror(rc) : hk_strerror(hk), len,
              res == HG_START_OK ? (unsigned)game.board.count : 0u, (unsigned)hc.attempts,
-             hk_difficulty_name(diff), (unsigned)hc.lockout_s, fixed ? "fixed" : "hw",
+             hk_difficulty_name(diff), (unsigned)hc.lockout_s, src,
              (unsigned)list.err_line);
     if (res != HG_START_OK) {
         (void)hg_start_text(res, hg.path, hg.msg, sizeof(hg.msg));
