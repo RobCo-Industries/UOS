@@ -20,6 +20,7 @@
  *   hack seed <n>          the next games use seed n in place of the RNG
  * Markers (none names the password before the game ends):
  *   hack op=rng result=<hw|fallback> rc=
+ *   hack op=seed src=<hw|timer|fixed> rc=   never the seed itself
  *   hack op=start result=<ok|refused|nocard|nolist|badlist|nomem|config> why= len= words=
  *        attempts= difficulty= lockout_s= seed=<hw|fixed>
  *   hack op=guess word=<WORD> result=<denied|win|lockout> likeness= attempts=
@@ -65,6 +66,7 @@ static struct {
     char path[24];
     hk_pick_t pick;
     int rng_hw;
+    int rng_rc;                 /* rng_init()'s return */
     hack_done_fn done;
     void *ctx;
     int how;
@@ -166,21 +168,29 @@ static void say(const char *text)
 
 /* ---- Start ---- */
 
+/*
+ * The seed of a new game. Prints hack op=seed with its source, never the
+ * seed: no unguessed word may reach the serial line.
+ */
 static uint32_t seed_now(int *fixed)
 {
     uint32_t seed = 0;
+    int rc;
 
 #if defined(UOS_TEST_HOOKS) && UOS_TEST_HOOKS
     if (hg.fixed) {
         *fixed = 1;
+        UOS_MARK("hack op=seed src=fixed rc=0");
         return hg.seed;
     }
 #endif
     *fixed = 0;
-    if (!hg.rng_hw || rng_u32(&seed) != 0) {
-        /* No generator: the time since boot, in microseconds. */
+    rc = hg.rng_hw ? rng_u32(&seed) : hg.rng_rc;
+    if (rc != 0) {
+        /* No generator or no word: the time since boot, in microseconds. */
         seed = (uint32_t)timer_now_us() ^ (uos_ticks() << 16);
     }
+    UOS_MARK("hack op=seed src=%s rc=%d", rc == 0 ? "hw" : "timer", rc);
     return seed;
 }
 
@@ -690,6 +700,7 @@ static int hack_svc_init(void)
     int rc = rng_init();
 
     hg.rng_hw = rc == 0;
+    hg.rng_rc = rc;
     hg.pause = UOS_TIMER_NONE;
     UOS_MARK("hack op=rng result=%s rc=%d", hg.rng_hw ? "hw" : "fallback", rc);
     (void)sess_set_hack_entry(from_login);

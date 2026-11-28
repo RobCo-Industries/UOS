@@ -169,6 +169,7 @@ None names the password before the game ends.
 | Marker | When |
 |---|---|
 | `hack op=rng result=<hw\|fallback> rc=` | At start of the service: `rng_init()`'s result |
+| `hack op=seed src=<hw\|timer\|fixed> rc=` | Each game start, after the refusal and `[hack]` checks: where the seed came from. `hw` with `rc=0` when `rng_u32()` gave a word. `timer` with the failed read's return, or `rng_init()`'s when the service has no generator. `fixed` with `rc=0` for the test-only `hack seed`. It never carries the seed |
 | `hack op=start result=<ok\|refused\|nocard\|nolist\|badlist\|nomem\|config> why= len= words= attempts= difficulty= lockout_s= seed=<hw\|fixed> line=` | A game starts or cannot |
 | `hack op=guess word= result=<denied\|win\|lockout> likeness= attempts=` | A guess. The screen shows the same word and likeness |
 | `hack op=bracket result=<dud\|reset> attempts=` | A bracket pair was used |

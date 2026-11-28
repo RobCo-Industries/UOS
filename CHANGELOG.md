@@ -6,6 +6,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Added
 
+- The marker `hack op=seed src=<hw|timer|fixed> rc=` at each game start says where the game's seed came from, and never carries the seed. A failed `rng_u32()` read now shows on the serial line as `src=timer`. `tests/test_hack.py` checks `src=hw` and `src=fixed`.
 - `CARD_NOTE=<file>` puts that file on the card as `/ROBCO/VERSIONS.TXT`, for `make sdimage` with or without `CHAIN=1` and for `make bootdir`. `tests/tools/test_card_note.py` checks it.
 - `make bootdir DIR=<path>` writes the files of a real card for the whole chain into a folder: the files of `make sdimage CHAIN=1` plus the Pi firmware, which `FIRMWARE=0` leaves out. It keeps `UOSBOOT.LST` with a hash per file, so a re-run on a card in use replaces only unchanged files, keeps changed ones such as the user database unless `REPLACE=1`, and leaves the terminal's own files alone. `tests/tools/test_bootdir.py` checks it. `docs/TESTING.md` gets a hardware checklist; no row has run on a board yet.
 - `tests/test_chain_maint.py` walks the maintenance road on the chain card: UOS asks, the boot agent starts the real maintenance image, a tool runs, and the next boot is a normal one.

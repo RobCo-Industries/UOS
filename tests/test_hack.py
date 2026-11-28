@@ -117,6 +117,10 @@ def select(vm, buttons=False):
     return state(vm)
 
 
+# The fields of hack op=seed: the source and a return, never the seed.
+SEED_KEYS = ["ev", "op", "rc", "src", "stage"]
+
+
 def likeness(a, b):
     return sum(x == y for x, y in zip(a, b))
 
@@ -149,6 +153,8 @@ def test_won_game_starts_a_guest_session(board, hooks_image, need_mtools, tmp_pa
         start = start_from_login(vm)
         assert (start["result"], start["words"], start["attempts"], start["seed"],
                 start["difficulty"]) == ("ok", "8", "9", "fixed", "novice"), start
+        seed = wait_marker(vm, "hack op=seed", 1)
+        assert (seed["src"], seed["rc"], sorted(seed)) == ("fixed", "0", SEED_KEYS), seed
         assert start["len"] in ("4", "5"), start
         g = state(vm)
         assert (g.f["state"], g.f["attempts"], g.f["cursor"]) == ("playing", "9", "0"), g.f
@@ -487,6 +493,8 @@ def test_fixed_seed_is_test_only(board, uos_image, hooks_image, need_mtools, tmp
         at_login(vm)
         m = start_from_login(vm)
         assert (m["result"], m["seed"]) == ("ok", "hw"), m
+        seed = wait_marker(vm, "hack op=seed", 1)
+        assert (seed["src"], seed["rc"], sorted(seed)) == ("hw", "0", SEED_KEYS), seed
 
 
 def holo_now(vm):
