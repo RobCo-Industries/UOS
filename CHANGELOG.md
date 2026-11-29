@@ -6,6 +6,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Added
 
+- `uptime` ends with `dropped=<n>`, the count of events the event queue refused since boot.
 - The marker `hack op=seed src=<hw|timer|fixed> rc=` at each game start says where the game's seed came from, and never carries the seed. A failed generator read now shows on the serial line as `src=timer`. `tests/test_hack.py` checks `src=hw` and `src=fixed`.
 - `CARD_NOTE=<file>` puts that file on the card as `/ROBCO/VERSIONS.TXT`, for `make sdimage` with or without `CHAIN=1` and for `make bootdir`. `tests/tools/test_card_note.py` checks it.
 - `make bootdir DIR=<path>` writes the files of a real card for the whole chain into a folder: the files of `make sdimage CHAIN=1` plus the Pi firmware, which `FIRMWARE=0` leaves out. It keeps `UOSBOOT.LST` with a hash per file, so a re-run on a card in use replaces only unchanged files, keeps changed ones such as the user database unless `REPLACE=1`, and leaves the terminal's own files alone. `tests/tools/test_bootdir.py` checks it. `docs/TESTING.md` gets a hardware checklist.
@@ -28,6 +29,7 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Fixed
 
+- The key flood test no longer bounds how late the banner is. The bound failed once on raspi3b on a loaded CI host, and two deliberate faults in the loop did not make it fail. The test now checks that the first screen shows every character the input layer accepted. It also checks that `uptime` reports `dropped=0` after the flood. With `-s` it prints its figures.
 - The game's seed and a password's salt wait 20 ms at most for a generator word, `UOS_RNG_LIMIT_US`, so a dead or slow generator cannot hold the loop until the hardware watchdog resets the terminal.
 - `SHOW SYSTEM` and the port's `state` say the card is `gone` once a file call meets an empty slot, where they kept saying `ok`. The device tests now read each Pi pin's level through `harness.pigpio`, and a new button test presses SELECT and BACK as pin levels in the password game.
 - The lore documents no longer claim a credential dump, MD5 passwords, a `MAIL` system or a network. They say they are fiction and link to the real docs.
