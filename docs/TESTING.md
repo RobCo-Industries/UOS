@@ -1,6 +1,6 @@
 # Testing UOS
 
-Every test runs on the host or in QEMU. A real board has run the chain once, with a serial line and no screen: see the [hardware checklist](#hardware-checklist). Most rows of that checklist are still open.
+Every test runs on the host or in QEMU. A real board has run the chain in two runs, the second with a monitor: see the [hardware checklist](#hardware-checklist). Some rows of that checklist are still open.
 
 ## Host tests
 
@@ -242,7 +242,7 @@ The host test `test_screen.c` covers the order of `draw()` calls. Deliberate bre
 
 ## Hardware checklist
 
-Four rows have run on a board, once, on a Raspberry Pi Zero W with a serial adapter and no screen: First stage, Boot agent, UOS login and Buttons. No row has passed in full, because nobody could check a See column without a screen. The other rows have not run. The Result column says what each row showed, and [Results](#results) has the run. Every marker comes from a QEMU test. QEMU does not cover the Pi firmware, `config.txt`, the timing of a real card, real buttons or sound, so these rows are the first check of those parts.
+A Raspberry Pi Zero W has run the chain in two runs. On 2026-11-27 it had a serial adapter and no screen. On 2026-11-28 it had a monitor too. Eleven rows have a result. Five have not run: Device by the shell, Device by the menu, Restart cancelled, Shutdown and Sound. The Result column says what each row showed, and [Results](#results) has both runs. Every marker comes from a QEMU test. QEMU does not cover the Pi firmware, `config.txt`, the timing of a real card, real buttons or sound, so these rows are the first check of those parts.
 
 ### What you need
 
@@ -264,25 +264,25 @@ See [A real card](BUILD.md#a-real-card). The users and their passwords are in [D
 
 ### Rows
 
-The Result column holds one of three things. `Markers seen`: the row ran as its Do column says and every marker of its Proof column came on the serial line, with no screen to check the See column. `In part`: the cell says what came and what is open. `Not run`: no board has tried the row.
+The Result column holds dated results. Each is one of four things. `Ran with a screen`: the row ran on a board with a screen connected, and the cell names the markers that came and what a person saw or did. `Markers seen`: the row ran as its Do column says and every marker of its Proof column came on the serial line, with no screen to check the See column. `In part`: the cell says what came and what is open. `Not run`: no board has tried the row.
 
 | Row | Do | See | Proof | Result |
 |---|---|---|---|---|
-| First stage | Power on | RETROS-BIOS's self test on the screen, then the power-on beep | `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part, 2026-11-27. All four markers came in four boots of four. Not checked: the screen, the beep by ear. The self test's `rng` probe failed. |
-| Boot agent | Wait | The agent's menu with the entries of `BOOT.CFG` and a countdown, then UOS starts | `@RC stage=bootagent ev=entries`, `ev=countdown state=start`, `ev=choose name=UOS via=timeout`, `ev=jump` | Markers seen, 2026-11-27, in two boots. Not checked: the screen. |
-| UOS login | Wait for the login screen | `USERNAME:` | `@RC stage=uos ev=handoff trusted=1 prev=2`, `ev=ready screen=login`, `ev=sessdb result=ok users=3` | Markers seen, 2026-11-27, in three boots. `USERNAME:` came on the serial line. Not checked: the screen. |
-| Login | Log in as `GUEST` on the serial line | The shell banner and the prompt | `@RC stage=uos ev=session state=start user=GUEST how=login`, `ev=session screen=shell` | Not run |
-| Shell | Type `SHOW SYSTEM`, `DIRECTORY` and `TYPE NOTICE.TXT`, then `LOGOUT` | Each command's output | `@RC stage=uos ev=sh state=prompt kind=cmd` after each, then `ev=session state=end` | Not run |
-| Game by key | Leave `USERNAME:` empty and press F2 | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
-| Generator | Leave `USERNAME:` empty and press F2 to start the password game | Nothing special on screen | `@RC stage=uos ev=hack op=seed src=hw rc=0` | Not run |
-| Game by button | Leave `USERNAME:` empty and press BACK, keyboard closed | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
-| Buttons | At `USERNAME:`, press DOWN, then RIGHT, then SELECT | DOWN opens the on-screen keyboard, RIGHT moves its highlight, SELECT types `B` after `USERNAME:` | `@RC stage=uos ev=buttons result=active`, then `ev=osk state=open` | In part, 2026-11-27, with hand-held wires for buttons. Both markers came. One touch opened the keyboard and SELECT typed `A`. Not checked: RIGHT, the highlight, `B`. |
+| First stage | Power on | RETROS-BIOS's self test on the screen, then the power-on beep | `@RC stage=bios ev=post_done result=ok`, `ev=settings` with `beep=1`, `ev=load path=/ROBCO/MFBOOT.SYS`, `ev=jump` | In part. 2026-11-27: all four markers came in four boots of four, and the self test's `rng` probe failed. Nobody checked the screen. 2026-11-28: `ev=post_done result=ok ok=7 fail=0 absent=1` came in three boots, the `rng` probe passed, and a person saw the self test on the screen. Not checked: the beep by ear. |
+| Boot agent | Wait | The agent's menu with the entries of `BOOT.CFG` and a countdown, then UOS starts | `@RC stage=bootagent ev=entries`, `ev=countdown state=start`, `ev=choose name=UOS via=timeout`, `ev=jump` | Markers seen, 2026-11-27, in two boots. Ran with a screen, 2026-11-28: a person saw the menu with its three entries, and the highlight where the serial line put it. Not checked: the countdown on a screen. |
+| UOS login | Wait for the login screen | `USERNAME:` | `@RC stage=uos ev=handoff trusted=1 prev=2`, `ev=ready screen=login`, `ev=sessdb result=ok users=3` | Markers seen, 2026-11-27, in three boots. `USERNAME:` came on the serial line. Ran with a screen, 2026-11-28: `ev=ready screen=login` came, and the login screen was sharp, a 4:3 picture with bars at the sides. |
+| Login | Log in as `GUEST` on the serial line | The shell banner and the prompt | `@RC stage=uos ev=session state=start user=GUEST how=login`, `ev=session screen=shell` | Ran with a screen, 2026-11-28. `ev=session state=start user=GUEST how=login` came, and the screen showed the same text as the serial line. |
+| Shell | Type `SHOW SYSTEM`, `DIRECTORY` and `TYPE NOTICE.TXT`, then `LOGOUT` | Each command's output | `@RC stage=uos ev=sh state=prompt kind=cmd` after each, then `ev=session state=end` | Ran with a screen, 2026-11-28. Three commands each ended `rc=NORMAL`, and the logout printed `SESSION CLOSED.` The screen showed the same text as the serial line, line for line. |
+| Game by key | Leave `USERNAME:` empty and press F2 | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Ran with a screen, 2026-11-28. A person played the game from a keyboard on the serial line and won: `result=win`, then a session with `how=hack`. F2 from a terminal program arrived in the form the parser knows. |
+| Generator | Leave `USERNAME:` empty and press F2 to start the password game | Nothing special on screen | `@RC stage=uos ev=hack op=seed src=hw rc=0` | Ran with a screen, 2026-11-28. `ev=hack op=seed src=hw rc=0` came for a game. |
+| Game by button | Leave `USERNAME:` empty and press BACK, keyboard closed | The password game board | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Ran with a screen, 2026-11-28, with wires for buttons. A person played the game with the wires and lost after four guesses: `ev=hack op=end result=lost`, then `ev=lockout state=start s=60`. |
+| Buttons | At `USERNAME:`, press DOWN, then RIGHT, then SELECT | DOWN opens the on-screen keyboard, RIGHT moves its highlight, SELECT types `B` after `USERNAME:` | `@RC stage=uos ev=buttons result=active`, then `ev=osk state=open` | In part, 2026-11-27, with hand-held wires for buttons. Both markers came. One touch opened the keyboard and SELECT typed `A`. The run of 2026-11-28 had a screen and did not do this row. Not checked: the keyboard on a screen, RIGHT, the highlight, `B`. |
 | Device by the shell | As `GUEST`, type `DEVICE LIGHT1 ON` in the shell | The LED lights | `@RC stage=uos ev=dev name=LIGHT1 state=ON` | Not run |
 | Device by the menu | Log in as `OPER`, which lands in the terminal menu, and pick `Yard lights on or off` | The LED goes dark | `@RC stage=uos ev=session screen=menu`, `ev=tui act=device result=ok`, `ev=dev name=LIGHT1 state=OFF` | Not run |
-| Maintenance | As `ADMIN`, type `SET HALT RESTART /MAINTENANCE`. On the agent's maintenance screen, move to the fourth action, "Start the maintenance image", and select it | `MAINTENANCE REQUESTED FOR THE NEXT START.`, the 5 second countdown on the bottom row, the agent's maintenance screen with no countdown, then `TERMINAL MAINTENANCE` | `@RC stage=uos ev=countdown state=start`, `ev=maint_req op=write result=written`, `@RC stage=bootagent ev=maint_open why=request`, `ev=choose name=MAINT`, `@RC stage=maint ev=ready` | Not run |
+| Maintenance | As `ADMIN`, type `SET HALT RESTART /MAINTENANCE`. On the agent's maintenance screen, move to the fourth action, "Start the maintenance image", and select it | `MAINTENANCE REQUESTED FOR THE NEXT START.`, the 5 second countdown on the bottom row, the agent's maintenance screen with no countdown, then `TERMINAL MAINTENANCE` | `@RC stage=uos ev=countdown state=start`, `ev=maint_req op=write result=written`, `@RC stage=bootagent ev=maint_open why=request`, `ev=choose name=MAINT`, `@RC stage=maint ev=ready` | In part, 2026-11-28. The maintenance image ran, and a person drove five of its tools: see [Results](#results). Not checked: `SET HALT RESTART /MAINTENANCE`, its countdown, the request and the agent's maintenance screen. |
 | Restart cancelled | As `OPER`, type `SET HALT RESTART`, then press BACK during the countdown | The countdown row, then `%UOS-I-CANCEL, operation cancelled` and the prompt | `@RC stage=uos ev=countdown state=start what=restart`, `ev=countdown state=end result=cancel`, `ev=cmd state=end verb=SET_HALT rc=CANCEL` | Not run |
 | Shutdown | As `OPER`, type `SET HALT SHUTDOWN` and wait 5 seconds | The countdown row, then `SYSTEM HALTED. RESTART THE TERMINAL BY POWER.` on the bottom row | `@RC stage=uos ev=countdown state=start what=shutdown`, `ev=countdown state=end result=zero`, `ev=halt` | Not run |
-| Diagnostics | Press a key in the agent's countdown, move to `DIAG` and press Enter. In the image, press `A` to run all | The diagnostics image starts and waits. After `A` it runs its checks | `@RC stage=diag ev=ready`, then `ev=diag_done` after run all | Not run |
+| Diagnostics | Press a key in the agent's countdown, move to `DIAG` and press Enter. In the image, press `A` to run all | The diagnostics image starts and waits. After `A` it runs its checks | `@RC stage=diag ev=ready`, then `ev=diag_done` after run all | Ran with a screen, 2026-11-28. Run all ended with `ev=diag_done ok=6 fail=0 absent=2 skipped=1`, and a person judged the eight video patterns good. |
 | Sound | Set `[audio] sound = on` in `UOS.CFG`, restart, type a wrong then a right password | A low sound, then a short rising one | `@RC stage=uos ev=sound result=on` | Not run |
 
 The diagnostics markers come from MFBootAgent's tests. The others come from `test_chain_terminal.py`, `test_chain_maint.py`, `test_buttons.py`, `test_hack.py`, `test_dev.py` and `test_sound.py`. QEMU has no sound, so the sound row is the first time anyone listens to it on a board.
@@ -292,6 +292,7 @@ The diagnostics markers come from MFBootAgent's tests. The others come from `tes
 | Date | Board | Commit | Rows run | Result |
 |---|---|---|---|---|
 | 2026-11-27 | Raspberry Pi Zero W rev 1.1, `0x009000c1` | UOS `af85024`, MFBootAgent `f7fcc2e`, RETROS-BIOS `71c24f3`, RobCo-Core `300e5a3` | First stage, Boot agent, UOS login, Buttons | Serial only, no screen. Two rows with markers seen, two in part, one fault in the BIOS self test. See [the run](#zero-w-11-serial-only-2026-11-27). |
+| 2026-11-28 | Raspberry Pi Zero W rev 1.1 | UOS `6f23db0` on RobCo-Core `157d496`. MFBootAgent `d32fb54` and RETROS-BIOS `36572d3` on RobCo-Core `9f45fcc` | First stage, Boot agent, UOS login, Login, Shell, Game by key, Generator, Game by button, Maintenance, Diagnostics | Serial and an HDMI monitor. Eight rows ran with a screen, two in part, three findings. See [the run](#zero-w-11-with-a-monitor-2026-11-28). |
 
 #### Zero W 1.1, serial only, 2026-11-27
 
@@ -376,5 +377,65 @@ This run does not show:
 
 Two things went wrong:
 
-- The BIOS self test reported the generator as failed in each of the four boots, `ev=post name=rng result=fail rc=-2`. The probe does not stop the boot. RETROS-BIOS has changed since, and that change has not run on a board. Its [hardware checklist](https://github.com/RobCo-Industries/RETROS-BIOS/blob/main/docs/TESTING.md#hardware-checklist) has the record.
+- The BIOS self test reported the generator as failed in each of the four boots, `ev=post name=rng result=fail rc=-2`. The probe does not stop the boot. RETROS-BIOS has changed since, and with that change the probe passed on 2026-11-28, see [the run with a monitor](#zero-w-11-with-a-monitor-2026-11-28). Its [hardware checklist](https://github.com/RobCo-Industries/RETROS-BIOS/blob/main/docs/TESTING.md#hardware-checklist) has the record.
 - In the first boot one marker arrived damaged. Four bytes came in place of the five of `post ` in the `fat` probe's line. The other three boots arrived whole. The cause is not known.
+
+#### Zero W 1.1, with a monitor, 2026-11-28
+
+| Item | Value |
+|---|---|
+| Board | Raspberry Pi Zero W rev 1.1 |
+| Images | RETROS-BIOS `36572d3` and MFBootAgent `d32fb54`, each built on RobCo-Core `9f45fcc`. UOS `6f23db0`, built on RobCo-Core `157d496` |
+| Firmware | From tag `1.20260915` |
+| Card | Files from `make bootdir` with `MAINT.SYS` and `DIAG.SYS`. The menu had three entries |
+| Serial | A serial adapter, as on 2026-11-27 |
+| Screen | An HDMI monitor, through a mini HDMI adapter |
+| Buttons | No switches. Jumper wires stood for the buttons |
+| Keys | A keyboard, through a terminal program on the serial line |
+
+What ran. The serial column gives the parts of the marker lines that carry the proof:
+
+| What ran | On the serial line | Seen or done by a person |
+|---|---|---|
+| BIOS self test | `ev=post_done result=ok ok=7 fail=0 absent=1`, in three boots | The BIOS text and the self test table on the screen, still above the agent's menu |
+| The `rng` probe of the self test | `ev=post name=rng result=ok rc=0`, with `since_us` of 762410, 770557 and 773512 | |
+| Boot menu, driven by the wires | `ev=select`, `ev=countdown state=stopped`, then `ev=choose` with `via=key` | Three entries on the screen, and the highlight where the serial line put it |
+| Login screen | `ev=ready screen=login` | Sharp on the screen, a 4:3 picture with bars at the sides |
+| Password game, lost | Four guesses, `ev=hack op=end result=lost`, `ev=lockout state=start s=60` | A person played it with the wires |
+| Password game, won | `ev=hack op=seed src=hw rc=0`, `result=win`, then a session with `how=hack` | A person played it from the keyboard |
+| Login, shell, logout | `ev=session state=start user=GUEST how=login`, three commands that each ended `rc=NORMAL`, then `SESSION CLOSED.` | The screen showed the same text, line for line |
+| Diagnostics image, run all | `ev=diag_done ok=6 fail=0 absent=2 skipped=1` | A person judged the eight video patterns good |
+| Maintenance image | Check card, check images, view file, set clock and restart. Set clock answered `absent` | A person drove them |
+
+On this board, this run confirms:
+
+- The chain draws a picture that a monitor shows. The login screen was sharp, a 4:3 picture with bars at the sides.
+- The BIOS self test reports no fault, and its `rng` probe passes. The fault of 2026-11-27 did not come back in three boots.
+- The agent's menu shows its three entries on the screen, below the BIOS text, with the highlight where the serial line puts it.
+- A login as `GUEST`, three shell commands and a logout work, and the screen shows what the serial line shows.
+- The password game runs to both ends. A lost game starts the 60 s lockout. A won game opens a session with `how=hack`.
+- UOS takes the game's seed from the hardware generator, `ev=hack op=seed src=hw rc=0`.
+- F2 from a terminal program arrives in the form the parser knows.
+- Run all of the diagnostics image ends with no failure.
+- The maintenance image runs check card, check images, view file, set clock and restart.
+
+This run found three things:
+
+- The monitor locked onto the signal only after the boot sequence had passed. Holding DOWN through power-on stops the agent's countdown and keeps the menu up. This is open.
+- The BIOS reports `video result=ok` with or without a screen, so that marker does not prove a picture. This is open. RETROS-BIOS's [hardware checklist](https://github.com/RobCo-Industries/RETROS-BIOS/blob/main/docs/TESTING.md#hardware-checklist) has the record.
+- Check card in the maintenance image finished a good run and left `Working: 79%` on the screen. MFBootAgent's [record](https://github.com/RobCo-Industries/MFBootAgent/blob/master/docs/TESTING.md#on-a-board) has it.
+
+This run does not show:
+
+- The on-screen keyboard on a screen: its highlight, its arrows, RIGHT and `B`. Nobody did the Buttons row.
+- Real switches, and the debounce.
+- A device on a pin.
+- Any sound by ear: the beep, the audio test of the diagnostics, the session's sounds.
+- The maintenance request from UOS, the agent's maintenance screen, and restore users.
+- The BIOS screen while the BIOS runs, and the countdown on a screen.
+- Any other board, and any other monitor.
+
+Two things changed after this run. Neither has run on a board:
+
+- MFBootAgent, at `34304b2`: a good run of check card ends on `Working: 100%`.
+- UOS, at `d46e6e5`: `SET HALT` takes `RESTART` and `SHUTDOWN` and counts down 5 seconds before it acts. The rows Restart cancelled and Shutdown read `Not run`, and nobody has seen the countdown of the Maintenance row.
