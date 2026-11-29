@@ -190,9 +190,9 @@ The "Shortest" column is informative. The test finds every verb's shortest prefi
 | `DEFAULT` | 1: Directory (file) | | |
 | `PASSWORD` | none | | |
 | `TERMINAL` | none | `/SCHEME=` one of `GREEN`, `AMBER`, `BLUE`, `WHITE` | |
-| `HALT` | 0 required: Action, `RESTART` | `/MAINTENANCE` neg | `OPER` |
+| `HALT` | 0 required: Action, `RESTART` or `SHUTDOWN` | `/MAINTENANCE` neg | `OPER` |
 
-`SET HALT` halts. `SET HALT RESTART` restarts. `/MAINTENANCE` with `RESTART` asks the boot agent for the maintenance image.
+`SET HALT` and `SET HALT SHUTDOWN` halt. `SET HALT RESTART` restarts. Both words on one line end with `MAXPARM`. `/MAINTENANCE` with `RESTART` asks the boot agent for the maintenance image.
 
 `SHOW` keywords: `DEFAULT`, `USERS`, `SYSTEM`, `TIME`, `DEVICES` with an optional Device (text), `TERMINAL`, `MEMORY`. None takes a parameter except `DEVICES`. `SHOW DEVICE DOOR1` works through abbreviation.
 

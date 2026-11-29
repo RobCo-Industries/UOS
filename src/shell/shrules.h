@@ -228,6 +228,42 @@ int sh_login_name(const char *param, char *out, size_t size);
  * 1 for /MAINTENANCE, -1 for /NOMAINTENANCE. */
 int sh_halt_mreq(int qual);
 
+/* Seconds SET HALT counts down before it acts. */
+#define SH_HALT_WAIT_S  5
+
+/* What SET HALT does at its end. */
+#define SH_HALT_SHUTDOWN 0      /* halt: no parameter, or SHUTDOWN */
+#define SH_HALT_RESTART  1      /* RESTART */
+
+/* The action for the parsed parameter: NULL or "SHUTDOWN" halts,
+ * "RESTART" restarts. */
+int sh_halt_action(const char *param);
+
+/* The countdown row for `action` and `secs` left, such as
+ * "SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL".
+ * "SECOND" for 1. Cut to fit `size` and 79 characters. Returns the length. */
+int sh_halt_line(int action, unsigned secs, char *buf, size_t size);
+
+/* What a key does to the countdown. */
+#define SH_HKEY_NONE   0        /* used and dropped */
+#define SH_HKEY_SKIP   1        /* act now */
+#define SH_HKEY_CANCEL 2        /* cancel */
+
+/*
+ * The key rule. `type` is UOS_EV_KEY or UOS_EV_CHAR, `code` the key or the
+ * character, `value` INPUT_PRESS or INPUT_REPEAT for a key. A press of
+ * BACK and the character 3 cancel at any time. A press of SELECT skips,
+ * but only once `elapsed` ticks reach half a second of `hz`: the Enter
+ * that sent the line, a doubled Enter or a held key never skips. A
+ * repeat and any other key or character give nothing.
+ */
+int sh_halt_key(unsigned type, unsigned code, int32_t value, uint32_t elapsed, uint32_t hz);
+
+/* Whole seconds left of SH_HALT_WAIT_S from tick `start` at tick `now`,
+ * at `hz` ticks a second, rounded up. 0 at and past the deadline. Right
+ * across the 2^32 wrap of the tick count. */
+unsigned sh_halt_left(uint32_t start, uint32_t now, uint32_t hz);
+
 /* The request file's note, BOOT_PROTOCOL.md: "UOS <user>\r\n", one line of
  * printable ASCII, at most 63 bytes before the line end. A byte outside
  * 0x20 to 0x7E becomes '?'. A long name is cut to fit 63 bytes and `size`.

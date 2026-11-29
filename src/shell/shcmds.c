@@ -624,7 +624,7 @@ static int halt_request(sh_job_t *j, int what)
 static int set_halt(sh_job_t *j)
 {
     const dcl_qval_t *m = dcl_cmd_qual(&j->cmd, "MAINTENANCE");
-    int restart = param(j, 0) != NULL;
+    int restart = sh_halt_action(param(j, 0)) == SH_HALT_RESTART;
     int what = sh_halt_mreq(m == NULL ? 0 : m->negated ? -1 : 1);
 
     if (halt_request(j, what) != 0) {

@@ -1,6 +1,8 @@
 /* The shell's rules. Pure. See shrules.h. */
 
 #include "shrules.h"
+#include <robco/input.h>
+#include "uos_event.h"
 
 #include <robco/klibc.h>
 
@@ -669,6 +671,61 @@ int sh_halt_mreq(int qual)
         return SH_MREQ_WRITE;
     }
     return qual < 0 ? SH_MREQ_CLEAR : SH_MREQ_NONE;
+}
+
+int sh_halt_action(const char *param)
+{
+    return param != NULL && k_strcmp(param, "RESTART") == 0 ? SH_HALT_RESTART : SH_HALT_SHUTDOWN;
+}
+
+int sh_halt_line(int action, unsigned secs, char *buf, size_t size)
+{
+    char line[96];
+    size_t n;
+
+    if (buf == NULL || size == 0) {
+        return 0;
+    }
+    k_snprintf(line, sizeof(line), "SYSTEM %s IN %u SECOND%s.  ENTER: NOW  BACK OR CTRL-C: CANCEL",
+               action == SH_HALT_RESTART ? "RESTARTS" : "SHUTS DOWN", secs, secs == 1u ? "" : "S");
+    n = k_strlen(line);
+    if (n > 79u) {
+        n = 79u;
+    }
+    if (n > size - 1u) {
+        n = size - 1u;
+    }
+    k_memcpy(buf, line, n);
+    buf[n] = '\0';
+    return (int)n;
+}
+
+int sh_halt_key(unsigned type, unsigned code, int32_t value, uint32_t elapsed, uint32_t hz)
+{
+    if (type == UOS_EV_CHAR) {
+        return code == 3u ? SH_HKEY_CANCEL : SH_HKEY_NONE;
+    }
+    if (type != UOS_EV_KEY || value != INPUT_PRESS) {
+        return SH_HKEY_NONE;
+    }
+    if (code == INPUT_KEY_BACK) {
+        return SH_HKEY_CANCEL;
+    }
+    if (code == INPUT_KEY_SELECT && elapsed >= hz / 2u) {
+        return SH_HKEY_SKIP;
+    }
+    return SH_HKEY_NONE;
+}
+
+unsigned sh_halt_left(uint32_t start, uint32_t now, uint32_t hz)
+{
+    uint32_t total = (uint32_t)SH_HALT_WAIT_S * hz;
+    uint32_t gone = now - start;
+
+    if (hz == 0 || gone >= total) {
+        return 0;
+    }
+    return (unsigned)((total - gone + hz - 1u) / hz);
 }
 
 int sh_maint_note(const char *user, char *buf, size_t size)
