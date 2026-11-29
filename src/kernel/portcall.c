@@ -52,7 +52,8 @@ int uos_pc_convert(uos_pc_t *t, const input_event_t *in, uos_event_t *out)
         out->value = 1;
         return 1;
     }
-    if (in->type == INPUT_EV_KEY && in->value != INPUT_RELEASE) {
+    if (in->type == INPUT_EV_KEY
+        && (in->value == INPUT_PRESS || in->value == INPUT_REPEAT)) {
         out->type = UOS_EV_KEY;
     } else if (in->type == INPUT_EV_CHAR) {
         out->type = UOS_EV_CHAR;

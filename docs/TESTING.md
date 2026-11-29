@@ -29,7 +29,7 @@ The tests run from the repository root, so the ones that read the default card o
 
 | File | Covers |
 |---|---|
-| `test_portcall.c` | Port calls in the input queue: a key then a call, a call then a key, mixed sequences taken in steps of 1 to 8 events, all in arrival order. A full slot table and a full input queue refuse; releases, dials and stale slots are dropped. |
+| `test_portcall.c` | Port calls in the input queue: a key then a call, a call then a key, mixed sequences taken in steps of 1 to 8 events, all in arrival order. A full slot table and a full input queue refuse; releases, lost keys, dials, switch events and stale slots are dropped. A press and a repeat keep their value. |
 | `test_timerq.c` | Timers: one-shot, periodic, catch-up, the tick wrap, cancel before and after expiry, limits. Delivery through a full event queue: a one-shot, a periodic timer over several periods, a cancel while pending, 16 timers due, a timer started from a callback. The event queue. `uos_ev_fresh_key()`, the held-key rule. |
 | `test_screen.c` | The screen stack rules: push, pop, replace, events passed down, draws. The redraw order: after a pop, a replace or an expose, every visible screen from the highest full one up; after a push or an invalidate, the top only; from the bottom when no screen is full. A held key that closed a screen: its repeats stop there, other keys pass, a new press ends the drop. |
 | `test_settings.c` | `UOS.CFG`: every key, `[login] idle_s`, `[input] buttons` and the `[watchdog]` keys included, clamps, bad values, unknown keys, syntax errors, the shipped card's watchdog off |
