@@ -179,3 +179,26 @@ TEST(releases_dials_and_stale_calls_are_dropped)
     CHECK_EQ(ev.type, UOS_EV_CHAR);
     CHECK_EQ(ev.code, 'a');
 }
+
+TEST(only_presses_and_repeats_are_keys)
+{
+    input_event_t in = { .type = INPUT_EV_KEY, .code = 2, .value = INPUT_LOST };
+    uos_event_t ev;
+
+    reset();
+    CHECK_EQ(uos_pc_convert(&pc, &in, &ev), 0);
+    in.type = INPUT_EV_SWITCH;
+    in.code = 0;
+    in.value = 2;
+    CHECK_EQ(uos_pc_convert(&pc, &in, &ev), 0);
+    in.type = INPUT_EV_KEY;
+    in.code = 2;
+    in.value = INPUT_PRESS;
+    CHECK_EQ(uos_pc_convert(&pc, &in, &ev), 1);
+    CHECK_EQ(ev.type, UOS_EV_KEY);
+    CHECK_EQ(ev.value, INPUT_PRESS);
+    in.value = INPUT_REPEAT;
+    CHECK_EQ(uos_pc_convert(&pc, &in, &ev), 1);
+    CHECK_EQ(ev.type, UOS_EV_KEY);
+    CHECK_EQ(ev.value, INPUT_REPEAT);
+}

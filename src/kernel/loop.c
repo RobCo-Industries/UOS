@@ -169,7 +169,7 @@ void uos_screen_dirty(const uos_screen_t *s)
 }
 
 /* Input events become kernel events, port calls included, in queue
- * order. Releases and dial turns are dropped. */
+ * order. Releases, lost keys, dial turns and switch events are dropped. */
 static void take_input(const input_event_t *in)
 {
     uos_event_t ev;

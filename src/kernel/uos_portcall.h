@@ -43,8 +43,8 @@ void uos_pc_cancel(uos_pc_t *t, const input_event_t *in);
  * Turns an input event into a kernel event: a key press or repeat, a
  * character, or a port call, which frees its slot. A port call gets
  * value 1, so the loop counts it as pending input until it runs.
- * Returns 1, or 0 for an event the loop drops: a release, a dial turn,
- * a call with a free or bad slot.
+ * Returns 1, or 0 for an event the loop drops: a release, a lost key,
+ * a dial turn, a switch event, a call with a free or bad slot.
  */
 int uos_pc_convert(uos_pc_t *t, const input_event_t *in, uos_event_t *out);
 

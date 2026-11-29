@@ -314,7 +314,7 @@ When the MMU is on, it stays on in the panic path. The vectors, the stacks and t
 
 The mini UART script channel. In QEMU it is the second serial port. On a Pi the mini UART reaches no pin. Each answer is complete lines that start with `| `, then `ok` or `err <reason>`.
 
-The library answers its built-in commands: `key`, `char`, `text`, `dial`, `wait` and `stats`. Every other line goes to the registry of `uos_maint.h`. It looks the first word up, splits the rest into words again and calls the command function. A word in double quotes keeps its spaces, and `""` inside quotes is one quote. A line holds at most 127 characters and 8 blank-separated words in all, quotes or not: the library refuses longer lines. An unknown first word gets `err unknown command`, an unclosed quote `err bad quotes`.
+The library answers its built-in commands: `key`, `char`, `text`, `dial`, `switch`, `wait` and `stats`. Every other line goes to the registry of `uos_maint.h`. It looks the first word up, splits the rest into words again and calls the command function. A word in double quotes keeps its spaces, and `""` inside quotes is one quote. A line holds at most 127 characters and 8 blank-separated words in all, quotes or not: the library refuses longer lines. An unknown first word gets `err unknown command`, an unclosed quote `err bad quotes`.
 
 The base commands enter the table on the first use of the registry: `uos_maint_start()`, a `uos_maint_register()` call or the panic path, whichever comes first. So the base commands answer after any panic. A service's commands exist once its init has run.
 
@@ -340,7 +340,7 @@ A command that acts posts its work, so it runs in arrival order with the keys, s
 
 | Command | Kind | Why |
 |---|---|---|
-| `key`, `char`, `text`, `dial`, `type`, `button` | Input | They push input events into the input queue, in order by nature |
+| `key`, `char`, `text`, `dial`, `switch`, `type`, `button` | Input | They push input events into the input queue, in order by nature |
 | `holo open`, `holo pick`, `hack start`, `hack move`, `hack select`, `hack back`, `hack seed`, `sess logout`, `sess login`, `fs` requests, `readline`, `page`, `osk open`, `osk close`, `dev stall`, `fault`, `panic`, `halt`, `bench` | Posts | Run in arrival order |
 | `state`, `dump`, `timers`, `help`, `services`, `uptime`, `holo state`, `holo list`, `hack state`, `sess state`, `osk state`, `dev list`, `dev rec`, `stats` | Query | Answer at once. `pending=` tells a test that earlier input is not handled yet. |
 | `reboot` | At once | A reset must work even when the loop is stuck or the queue is full |
