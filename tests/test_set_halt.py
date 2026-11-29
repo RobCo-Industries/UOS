@@ -212,12 +212,15 @@ def test_logout_drops_the_count(board, hooks_image, need_mtools, tmp_path):
         wait_ready(vm)
         login(vm, "OPER")
         c, begin = start(vm, "SET HALT RESTART /MAINTENANCE")
+        # The boot's first USERNAME read may come before or after the login
+        # above, so count the reads from here.
+        users = n_marks(vm, "login state=user")
         answer(vm, "sess logout")
         end = wait_marker(vm, "countdown state=end", 1)
         assert end["result"] == "abort", end
         cmd = wait_marker(vm, "cmd state=end", c[1] + 1)
         assert cmd["rc"] == "CANCEL", cmd
-        wait_marker(vm, "login state=user", 2)
+        wait_marker(vm, "login state=user", users + 1)
         assert not events(vm, "reboot") and not events(vm, "maint_req")
     assert no_file(sd)
 
