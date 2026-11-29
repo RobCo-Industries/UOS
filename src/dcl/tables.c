@@ -6,7 +6,7 @@
 
 /* Value sets. */
 static const char *const k_schemes[] = { "GREEN", "AMBER", "BLUE", "WHITE", NULL };
-static const char *const k_restart[] = { "RESTART", NULL };
+static const char *const k_halt[] = { "RESTART", "SHUTDOWN", NULL };
 static const char *const k_programs[] = { "HACK", "TERMINAL", "HOLOTAPE", NULL };
 static const char *const k_privs[] = { "SYSTEM", "OPER", "SECURITY", "READALL", NULL };
 
@@ -25,7 +25,7 @@ static const dcl_param_t p_device[] = {
     { "Action", DCL_VT_TEXT, NULL, 0, 0 },
 };
 static const dcl_param_t p_tape[] = { { "Tape", DCL_VT_TEXT, NULL, 0, 0 } };
-static const dcl_param_t p_halt[] = { { "Action", DCL_VT_KEYWORD, k_restart, 0, 0 } };
+static const dcl_param_t p_halt[] = { { "Action", DCL_VT_KEYWORD, k_halt, 0, 0 } };
 
 /* Qualifiers. */
 static const dcl_qual_t q_directory[] = {
@@ -50,6 +50,7 @@ static const dcl_qual_t q_terminal[] = {
 };
 static const dcl_qual_t q_halt[] = {
     { "MAINTENANCE", DCL_QF_NEG, DCL_QV_NONE, DCL_VT_NONE, NULL, 0, 0, NULL },
+    { "WAIT", DCL_QF_NEG | DCL_QF_DEFON, DCL_QV_NONE, DCL_VT_NONE, NULL, 0, 0, NULL },
 };
 static const dcl_qual_t q_output[] = {
     { "OUTPUT", 0, DCL_QV_REQUIRED, DCL_VT_FILE, NULL, 0, 0, NULL },

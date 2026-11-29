@@ -76,6 +76,15 @@ Detail: [USER_MANUAL](USER_MANUAL.md#the-terminal-menu).
 | Enter, SELECT | Choose the entry |
 | BACK, LEFT | Up one menu. At the top: `Log out?` |
 
+### Halt countdown
+
+`SET HALT`, `SET HALT SHUTDOWN` and `SET HALT RESTART` count down 5 seconds.
+
+| Key | Does |
+|---|---|
+| Enter, SELECT | Act now |
+| BACK, Ctrl-C | Cancel |
+
 ### Pager
 
 `TYPE /PAGE`, menu text entries and holotape entries.

@@ -9,7 +9,9 @@
 #include <robco/alloc.h>
 #include <robco/console.h>
 #include <robco/klibc.h>
+#include <robco/input.h>
 #include <robco/rtc.h>
+#include <robco/uart.h>
 
 #include "devs.h"
 #include "robco_config.h"
@@ -621,10 +623,12 @@ static int halt_request(sh_job_t *j, int what)
     return 0;
 }
 
-static int set_halt(sh_job_t *j)
+/* The end of SET HALT: the request, the lines, then the halt or the
+ * restart in finish(). Runs at the end of the countdown and for /NOWAIT. */
+static int halt_now(sh_job_t *j)
 {
     const dcl_qval_t *m = dcl_cmd_qual(&j->cmd, "MAINTENANCE");
-    int restart = param(j, 0) != NULL;
+    int restart = sh_halt_action(param(j, 0)) == SH_HALT_RESTART;
     int what = sh_halt_mreq(m == NULL ? 0 : m->negated ? -1 : 1);
 
     if (halt_request(j, what) != 0) {
@@ -636,6 +640,202 @@ static int set_halt(sh_job_t *j)
     sh_out(j, restart ? "SYSTEM RESTARTING." : "SYSTEM HALTED. RESTART THE TERMINAL BY POWER.");
     j->after = restart ? SH_AFTER_RESTART : SH_AFTER_HALT;
     return sh_end(j, DCL_NORMAL, NULL, 0, 0);
+}
+
+/*
+ * The countdown: a partial screen on the bottom row, a child of the
+ * job's screen. It takes every key. Its event() reads the time from each
+ * TICK; it uses no timer. It acts only while it is the top screen.
+ */
+static struct {
+    int active;
+    int action;             /* SH_HALT_* */
+    uint32_t start;         /* the tick it started on */
+    unsigned shown;         /* the seconds the row shows */
+    uint32_t id;            /* the job's identity */
+} cd;
+
+static uos_screen_t cd_screen;
+
+/* The row, or a blank one, with the console's cursor and attribute put
+ * back: a line printed later lands where the shell's cursor was. */
+static void cd_paint(int blank)
+{
+    char line[96];
+    unsigned col, row, c;
+    unsigned rows = console_rows();
+    unsigned cols = console_cols();
+    size_t n = 0;
+
+    if (!uos.fb_ok || rows == 0 || cols == 0) {
+        return;
+    }
+    if (!blank) {
+        n = (size_t)sh_halt_line(cd.action, cd.shown, line, sizeof(line));
+    }
+    if (n > cols) {
+        n = cols;
+    }
+    console_get_cursor(&col, &row);
+    console_set_cursor(0, rows - 1u);
+    console_set_attr(blank ? CONSOLE_ATTR_NORMAL : CONSOLE_ATTR_INVERSE);
+    console_write(line, n);
+    console_set_attr(CONSOLE_ATTR_NORMAL);
+    for (c = (unsigned)n; c < cols; c++) {
+        console_putc(' ');
+    }
+    if (blank) {
+        con_status_redraw();
+    }
+    console_set_cursor(col, row);
+}
+
+static void cd_serial(void)
+{
+    char line[96];
+
+    (void)sh_halt_line(cd.action, cd.shown, line, sizeof(line));
+    uos_serial_break();
+    uart_puts(line);
+    uart_putc('\n');
+}
+
+static void cd_draw(uos_screen_t *s)
+{
+    (void)s;
+    if (cd.active) {
+        cd_paint(0);
+    }
+}
+
+/* Ends the countdown: blanks the row, pops the screen when on top. */
+static void cd_stop(const char *result)
+{
+    if (!cd.active) {
+        return;
+    }
+    cd.active = 0;
+    UOS_MARK("countdown state=end result=%s t=%u", result, (unsigned)uos_ticks());
+    cd_paint(1);
+    if (uos_screen_on_top(&cd_screen)) {
+        (void)uos_screen_pop(&cd_screen);
+    }
+}
+
+static void cd_end(const char *result, int act)
+{
+    sh_job_t *j = &sh_job;
+
+    cd_stop(result);
+    if (!j->active || j->id != cd.id) {
+        return;
+    }
+    if (act) {
+        sh_resume(j, halt_now(j));
+        return;
+    }
+    j->cancel = 1;
+    j->tally.cancelled = 1;
+    (void)sh_end(j, DCL_SYS_CANCEL, NULL, 0, 1);
+    sh_resume(j, SH_DONE);
+}
+
+/* The count from the time. 1 when it ran out. */
+static int cd_count(void)
+{
+    unsigned left = sh_halt_left(cd.start, uos_ticks(), UOS_TICK_HZ);
+
+    if (left == 0) {
+        return 1;
+    }
+    if (left != cd.shown) {
+        cd.shown = left;
+        UOS_MARK("countdown s=%u", left);
+        cd_serial();
+        uos_screen_dirty(&cd_screen);
+    }
+    return 0;
+}
+
+static int cd_event(uos_screen_t *s, const uos_event_t *ev)
+{
+    int k;
+
+    if (!cd.active || !uos_screen_on_top(s)) {
+        return ev->type == UOS_EV_KEY || ev->type == UOS_EV_CHAR;
+    }
+    if (ev->type == UOS_EV_TICK) {
+        if (cd_count()) {
+            cd_end("zero", 1);
+        }
+        return 0;
+    }
+    if (ev->type != UOS_EV_KEY && ev->type != UOS_EV_CHAR) {
+        return 0;
+    }
+    k = sh_halt_key(ev->type, ev->code, ev->value, uos_ticks() - cd.start, UOS_TICK_HZ);
+    if (k == SH_HKEY_SKIP) {
+        cd_end("skip", 1);
+    } else if (k == SH_HKEY_CANCEL) {
+        cd_end("cancel", 0);
+    }
+    return 1;
+}
+
+/* On top again: a count that ran out under another screen ends now. */
+static void cd_uncover(uos_screen_t *s)
+{
+    (void)s;
+    if (cd.active && cd_count()) {
+        cd_end("zero", 1);
+    }
+}
+
+/* Popped by an unwind, such as a logout: nothing halts. The shell's
+ * service ends the job. */
+static void cd_leave(uos_screen_t *s)
+{
+    (void)s;
+    if (cd.active) {
+        cd.active = 0;
+        UOS_MARK("countdown state=end result=abort t=%u", (unsigned)uos_ticks());
+        cd_paint(1);
+    }
+}
+
+static uos_screen_t cd_screen = {
+    .name = "countdown",
+    .leave = cd_leave,
+    .event = cd_event,
+    .draw = cd_draw,
+    .uncover = cd_uncover,
+};
+
+static int set_halt(sh_job_t *j)
+{
+    if (!dcl_cmd_on(&j->cmd, "WAIT")) {
+        return halt_now(j);
+    }
+    cd.action = sh_halt_action(param(j, 0));
+    cd.start = uos_ticks();
+    cd.shown = SH_HALT_WAIT_S;
+    cd.id = j->id;
+    if (uos_screen_push_child(&cd_screen, sh_screen()) != 0) {
+        return sh_end(j, DCL_SYS_INSFMEM, NULL, 0, 1);
+    }
+    cd.active = 1;
+    UOS_MARK("countdown state=start what=%s s=%u t=%u",
+             cd.action == SH_HALT_RESTART ? "restart" : "shutdown", cd.shown,
+             (unsigned)cd.start);
+    cd_serial();
+    return SH_WAIT;
+}
+
+/* Every end of the job: a countdown still running is dropped. */
+static void set_halt_stop(sh_job_t *j)
+{
+    (void)j;
+    cd_stop("abort");
 }
 
 /* ---- SHOW ---- */
@@ -971,7 +1171,7 @@ const sh_impl_t sh_cmds[] = {
     { "CREATE", NULL, create_start, NULL, NULL },
     { "SET", "DEFAULT", set_default, NULL, NULL },
     { "SET", "TERMINAL", set_terminal, NULL, NULL },
-    { "SET", "HALT", set_halt, NULL, NULL },
+    { "SET", "HALT", set_halt, NULL, set_halt_stop },
     { "SHOW", "DEFAULT", show_default, NULL, NULL },
     { "SHOW", "USERS", show_users, NULL, NULL },
     { "SHOW", "SYSTEM", show_system, NULL, NULL },

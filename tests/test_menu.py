@@ -4,6 +4,7 @@ entry hidden by privileges; each failure leaves the menu usable; logout; the men
 covered by another screen and shown again, with a held key across the change;
 RUN TERMINAL from the shell; a refused root file; one golden of the menu's text and its drawn frame."""
 
+import re
 import time
 
 from uos import (TIMEOUT, alone, answer, card, card_tree, check_golden, dump, dump_until,
@@ -622,3 +623,59 @@ def test_default_card(board, hooks_image, need_mtools, tmp_path):
         wait_marker(vm, "login state=user", 2)
         answer(vm, "sess login ADMIN")
         wait_marker(vm, "session screen=shell", 1)
+
+
+# The test menu holds TUI_MAX_ENTRIES already: these two entries get a menu of
+# their own.
+HALT_MENU = b"""[terminal]
+title = Halt
+[entry 1]
+label = Show the system
+type = command
+target = SHOW SYSTEM
+
+[entry 2]
+label = Restart
+type = command
+target = SET HALT RESTART
+
+[entry 3]
+label = Restart now
+type = command
+target = SET HALT RESTART /NOWAIT
+"""
+
+
+def test_set_halt_from_the_menu(board, hooks_image, need_mtools, tmp_path):
+    """A command entry counts down over the menu. BACK cancels and the menu
+    stays usable. SELECT after the guard restarts. /NOWAIT restarts at once."""
+    from test_shell import REBOOTED
+
+    files = card_tree({"/UOS/UOS.CFG": CFG})
+    files["/UOS/HOME/OPER/TERMINAL.CFG"] = HALT_MENU
+    with alone(hooks_image, board, card(tmp_path, files)) as vm:
+        login_menu(vm)
+        pick(vm, "Restart")
+        wait_marker(vm, "countdown state=start", 1)
+        assert stack(vm) == ["menu", "countdown"]
+        dump_until(vm, lambda r: r[-1].startswith("SYSTEM RESTARTS IN"))
+        answer(vm, "key back")
+        assert wait_marker(vm, "countdown state=end", 1)["result"] == "cancel"
+        wait_menu(vm, state="menu")
+        assert msg(vm) == "Command cancelled"
+        assert stack(vm) == ["menu"]
+        pick(vm, "Show the system")
+        after_command(vm)
+        s4 = len(marks(vm, "countdown s=4"))
+        pick(vm, "Restart")
+        wait_marker(vm, "countdown state=start", 2)
+        wait_marker(vm, "countdown s=4", s4 + 1)
+        answer(vm, "key select")
+        assert wait_marker(vm, "countdown state=end", 2)["result"] == "skip"
+        vm.wait_for(REBOOTED, timeout=TIMEOUT)
+        n = len(marks(vm, "countdown state=start"))
+        wait_marker(vm, "login state=user", 2)
+        login_menu(vm)
+        pick(vm, "Restart now")
+        vm.wait_for(re.compile(r"(@RC stage=uos ev=ready [^\n]*\n[\s\S]*){3}"), timeout=TIMEOUT)
+        assert len(marks(vm, "countdown state=start")) == n

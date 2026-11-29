@@ -6,7 +6,7 @@ posted call handled."""
 import re
 import time
 
-from uos import (TIMEOUT, alone, answer, batch, card, card_tree, dump, events, state, wait_marker,
+from uos import (TICK_HZ, TIMEOUT, alone, answer, batch, card, card_tree, dump, events, state, wait_marker,
                  wait_ready)
 
 CFG = b"[system]\nname = TEST TERMINAL\n"
@@ -734,3 +734,36 @@ def test_no_job_before_the_shell(board, hooks_image, need_mtools, tmp_path):
         wait_marker(vm, "sh state=prompt kind=cmd", 1)
         answer(vm, "type SHOW TIME")
         wait_marker(vm, "cmd state=end", 1)
+
+
+def guest_ticks(vm):
+    line = answer(vm, "uptime")[0]
+    return int(dict(f.split("=", 1) for f in line.split() if "=" in f)["ticks"])
+
+
+def test_set_halt_countdown_under_the_reader(board, hooks_image, need_mtools, tmp_path):
+    """The reader opens over SET HALT's countdown and stays past its 5 seconds:
+    nothing ends, nothing restarts, and no cell of the reader changes. Once the
+    reader closes, the count ends at once and the terminal restarts."""
+    from test_shell import REBOOTED, shell_card
+
+    with alone(hooks_image, board, shell_card(tmp_path)) as vm:
+        at_prompt(vm)
+        answer(vm, "sess login OPER")
+        at_shell_prompt(vm)
+        answer(vm, run_line("SET HALT RESTART"))
+        begin = wait_marker(vm, "countdown state=start", 1)
+        answer(vm, "holo open")
+        wait_marker(vm, "holo op=scan", 1)
+        assert stack(vm) == ["shell", "countdown", "holo"]
+        before = settled_rows(vm)
+        deadline = time.monotonic() + TIMEOUT
+        while guest_ticks(vm) - int(begin["t"]) < 6 * TICK_HZ:
+            assert time.monotonic() < deadline
+            time.sleep(0.2)
+        assert not [m for m in events(vm, "countdown") if m.get("state") == "end"]
+        assert not events(vm, "reboot")
+        same(before, settled_rows(vm))
+        close_reader(vm)
+        assert wait_marker(vm, "countdown state=end", 1)["result"] == "zero"
+        vm.wait_for(REBOOTED, timeout=TIMEOUT)

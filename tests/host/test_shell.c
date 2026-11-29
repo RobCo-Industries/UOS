@@ -7,6 +7,8 @@
 
 #include "path.h"
 #include "shrules.h"
+#include "uos_event.h"
+#include <robco/input.h>
 #include "uaf.h"
 #include "vfs.h"
 
@@ -492,6 +494,78 @@ TEST(halt_request_per_qualifier)
     CHECK_EQ(sh_halt_mreq(0), SH_MREQ_NONE);
     CHECK_EQ(sh_halt_mreq(1), SH_MREQ_WRITE);
     CHECK_EQ(sh_halt_mreq(-1), SH_MREQ_CLEAR);
+}
+
+TEST(halt_wait_is_five_seconds)
+{
+    CHECK_EQ(SH_HALT_WAIT_S, 5);
+}
+
+TEST(halt_action_per_word)
+{
+    CHECK_EQ(sh_halt_action(NULL), SH_HALT_SHUTDOWN);
+    CHECK_EQ(sh_halt_action("SHUTDOWN"), SH_HALT_SHUTDOWN);
+    CHECK_EQ(sh_halt_action("RESTART"), SH_HALT_RESTART);
+}
+
+TEST(halt_line_per_count)
+{
+    char b[96];
+
+    CHECK_EQ(sh_halt_line(SH_HALT_RESTART, 5, b, sizeof(b)), (int)strlen(b));
+    CHECK_STR(b, "SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    CHECK(strlen(b) <= 79);
+    (void)sh_halt_line(SH_HALT_RESTART, 2, b, sizeof(b));
+    CHECK_STR(b, "SYSTEM RESTARTS IN 2 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    (void)sh_halt_line(SH_HALT_RESTART, 1, b, sizeof(b));
+    CHECK_STR(b, "SYSTEM RESTARTS IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    (void)sh_halt_line(SH_HALT_SHUTDOWN, 5, b, sizeof(b));
+    CHECK_STR(b, "SYSTEM SHUTS DOWN IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    CHECK(strlen(b) <= 79);
+    (void)sh_halt_line(SH_HALT_SHUTDOWN, 2, b, sizeof(b));
+    CHECK_STR(b, "SYSTEM SHUTS DOWN IN 2 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    (void)sh_halt_line(SH_HALT_SHUTDOWN, 1, b, sizeof(b));
+    CHECK_STR(b, "SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL");
+    CHECK_EQ(sh_halt_line(SH_HALT_SHUTDOWN, 1, b, 7), 6);
+    CHECK_STR(b, "SYSTEM");
+}
+
+TEST(halt_key_rule)
+{
+    const uint32_t hz = 100;
+
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_SELECT, INPUT_PRESS, 50, hz), SH_HKEY_SKIP);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_SELECT, INPUT_PRESS, 49, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_SELECT, INPUT_PRESS, 0, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_BACK, INPUT_PRESS, 0, hz), SH_HKEY_CANCEL);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_BACK, INPUT_PRESS, 300, hz), SH_HKEY_CANCEL);
+    CHECK_EQ(sh_halt_key(UOS_EV_CHAR, 3, 0, 0, hz), SH_HKEY_CANCEL);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_UP, INPUT_PRESS, 300, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_CHAR, 'a', 0, 300, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_CHAR, '\r', 0, 300, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_SELECT, INPUT_REPEAT, 300, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_KEY, INPUT_KEY_BACK, INPUT_REPEAT, 300, hz), SH_HKEY_NONE);
+    CHECK_EQ(sh_halt_key(UOS_EV_TICK, INPUT_KEY_BACK, INPUT_PRESS, 300, hz), SH_HKEY_NONE);
+}
+
+TEST(halt_seconds_left)
+{
+    const uint32_t hz = 100;
+    const uint32_t s = 1000;
+    const uint32_t w = 0xFFFFFFFFu - 20u;
+
+    CHECK_EQ(sh_halt_left(s, s + 0, hz), 5);
+    CHECK_EQ(sh_halt_left(s, s + 1, hz), 5);
+    CHECK_EQ(sh_halt_left(s, s + 99, hz), 5);
+    CHECK_EQ(sh_halt_left(s, s + 100, hz), 4);
+    CHECK_EQ(sh_halt_left(s, s + 499, hz), 1);
+    CHECK_EQ(sh_halt_left(s, s + 500, hz), 0);
+    CHECK_EQ(sh_halt_left(s, s + 501, hz), 0);
+    CHECK_EQ(sh_halt_left(w, w + 0, hz), 5);
+    CHECK_EQ(sh_halt_left(w, w + 100, hz), 4);
+    CHECK_EQ(sh_halt_left(w, w + 499, hz), 1);
+    CHECK_EQ(sh_halt_left(w, w + 500, hz), 0);
+    CHECK_EQ(sh_halt_left(w, w + 501, hz), 0);
 }
 
 TEST(maint_note_is_one_printable_line)
