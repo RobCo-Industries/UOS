@@ -356,7 +356,7 @@ type = logout
 - `[entry N]` takes N from 1 to 999. Entries show in the order of N, up to 16 a file. Gaps are fine.
 - `label` is required, up to 60 characters. `type` is required and lower case.
 - A `text`, `menu` or `header` file must be a plain 8.3 name in the same home. A `menu` file ends in `.CFG`.
-- A `command` is one command line, as you would type it at `$`, up to 127 characters.
+- A `command` is one command line, as you would type it at `$`, up to 127 characters. A `SET HALT RESTART` entry counts down over the menu; add `/NOWAIT` to make it act at once.
 - A `device` target is a device name from `DEVICES.CFG` and an action word.
 - A `holotape` target is a tape name in `SYS$HOLO`, or nothing for the list.
 - A `logout` entry takes no target.
@@ -413,14 +413,18 @@ An operator, any user with `OPER` or `SYSTEM`, can stop or restart the terminal:
 
 | Command | Does |
 |---|---|
-| `SET HALT` | Stops. Power must be cycled. |
+| `SET HALT`, `SET HALT SHUTDOWN` | Stops. The screen stays on and the power must be switched off and on. |
 | `SET HALT RESTART` | Restarts |
 | `SET HALT RESTART /MAINTENANCE` | Writes `/ROBCO/MAINT.REQ`, then restarts |
 | `SET HALT /MAINTENANCE` | Writes the request, then stops |
 | `/NOMAINTENANCE` on either | Removes a request left earlier, then stops or restarts |
+| `/NOWAIT` on any | Acts at once, with no countdown |
+
+Each form counts down 5 seconds on the bottom row first. Enter acts at once. BACK or Ctrl-C cancels, and then nothing is written and nothing stops. The request file changes at the end of the countdown.
 
 ```
 $ SET HALT RESTART /MAINTENANCE
+SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 MAINTENANCE REQUESTED FOR THE NEXT START.
 SYSTEM RESTARTING.
 ```
