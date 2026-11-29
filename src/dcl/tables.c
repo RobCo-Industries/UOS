@@ -50,6 +50,7 @@ static const dcl_qual_t q_terminal[] = {
 };
 static const dcl_qual_t q_halt[] = {
     { "MAINTENANCE", DCL_QF_NEG, DCL_QV_NONE, DCL_VT_NONE, NULL, 0, 0, NULL },
+    { "WAIT", DCL_QF_NEG | DCL_QF_DEFON, DCL_QV_NONE, DCL_VT_NONE, NULL, 0, 0, NULL },
 };
 static const dcl_qual_t q_output[] = {
     { "OUTPUT", 0, DCL_QV_REQUIRED, DCL_VT_FILE, NULL, 0, 0, NULL },

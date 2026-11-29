@@ -177,25 +177,63 @@ Format: `SET TERMINAL /SCHEME=GREEN|AMBER|BLUE|WHITE`. Changes the screen colors
 
 ### SET HALT
 
-Format: `SET HALT [RESTART] [/MAINTENANCE]`. Needs `OPER`.
+Format: `SET HALT [RESTART|SHUTDOWN] [/MAINTENANCE] [/NOWAIT]`. Needs `OPER` for every form.
 
-- `SET HALT` shuts the services down and halts, as the kernel's `uos_halt()` does: the screen stays, the maintenance port answers, power must be cycled.
-- `SET HALT RESTART` shuts the services down and resets the board through `uos_reboot("shell")`.
+| Line | Does |
+|---|---|
+| `SET HALT` | Counts down, then halts. The bare form means `SHUTDOWN`. |
+| `SET HALT SHUTDOWN` | The same |
+| `SET HALT RESTART` | Counts down, then restarts |
+| `/MAINTENANCE` on any of them | At the end of the countdown writes the request, then acts |
+| `/NOMAINTENANCE` on any of them | At the end of the countdown removes a request, then acts |
+| `/NOWAIT` on any of them | No countdown. The command acts at once. |
+
+- The halt shuts the services down and halts, as the kernel's `uos_halt()` does. `SHUTDOWN` does not cut the power: a Raspberry Pi cannot switch itself off. The terminal halts, the screen stays on with `SYSTEM HALTED. RESTART THE TERMINAL BY POWER.` on its bottom row, and the power must be switched off and on.
+- The restart shuts the services down and resets the board through `uos_reboot("shell")`.
+- Both words on one line end with `%DCL-W-MAXPARM`. `/WAIT` is the default and changes nothing. `/WAIT=3` ends with `%DCL-W-NOVALU`.
+- The countdown lasts 5 seconds. It shows on the bottom row of the screen, in inverse, and changes once a second. The PL011 gets the same line at the start and at each change:
+
+```
+SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
+SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL
+```
+
+- Keys during the countdown:
+
+| Key | Does |
+|---|---|
+| Enter on the serial line, the SELECT button | Ends the countdown and the action runs. Not during the first half second: the Enter that sent the line, a doubled Enter or a held key never acts. |
+| Ctrl-C | Cancels |
+| The BACK button, and Backspace, Delete or a lone Esc on the serial line | Cancels |
+| Any other key, and a held key's repeats | Dropped |
+
+- A cancel blanks the row and ends the command with `%UOS-I-CANCEL, operation cancelled`. Nothing is written and nothing stops.
+- A logout or the idle limit during the countdown drops it. Nothing is written and nothing stops.
+- The countdown runs for every caller: the prompt, `sh run`, `sh_run_line()` and a menu entry. A second command during it is refused.
 - `/MAINTENANCE` asks the boot agent for its maintenance screen at the next start. The shell creates `/ROBCO/MAINT.REQ`, the request file of RobCo-Core's `BOOT_PROTOCOL.md`, "Maintenance request". It holds one line, `UOS <user>`. A file already there stays as it is. MFBootAgent deletes the file at the next boot and opens the maintenance screen.
+- The request file changes at the end of the countdown, after the count ran out or Enter skipped it, and before the halt or restart. Never before.
 - `SET HALT RESTART /MAINTENANCE` writes the request, then restarts. The spec names only this form.
 - `SET HALT /MAINTENANCE` writes the request, then halts: the next power-on opens the maintenance screen. This form is UOS's own addition.
 - When the file cannot be written, the command ends with `%UOS-E-NOMAINT` and the reason, and the terminal neither halts nor restarts. Causes: no `/ROBCO` folder, a folder named `MAINT.REQ`, a read-only card, a card error.
 - `/NOMAINTENANCE` removes a request file an earlier command left, then halts or restarts. No file is fine. When the delete fails, the command ends with `%UOS-E-MREQKEPT` and nothing halts.
 - Without either qualifier, the command leaves the request file alone.
-- Marker `ev=maint_req op=<write|clear> result=<written|kept|removed|none|failed> rc=<word>`, before the halt or restart. `rc` is a `vfs_strerror()` word, `ok` on success.
+- Markers:
+  - `ev=countdown state=start what=<restart|shutdown> s=5 t=<tick>` when the countdown starts.
+  - `ev=countdown s=<n>` once a second while it is the top screen, 4 down to 1.
+  - `ev=countdown state=end result=<zero|skip|cancel|abort> t=<tick>`: the count ran out, Enter, a cancel key, or the session ended. With `/NOWAIT` no `countdown` marker prints.
+  - `ev=maint_req op=<write|clear> result=<written|kept|removed|none|failed> rc=<word>`, after the countdown's end and before the halt or restart. `rc` is a `vfs_strerror()` word, `ok` on success.
 - UOS alone never deletes the file. A card that boots UOS with no agent keeps the request until an agent or a person removes it.
 
 ```
-$ SET HALT RESTART
+$ SET HALT RESTART /NOWAIT
 SYSTEM RESTARTING.
 $ SET HALT RESTART /MAINTENANCE
+SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 MAINTENANCE REQUESTED FOR THE NEXT START.
 SYSTEM RESTARTING.
+$ SET HALT
+SYSTEM SHUTS DOWN IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
+%UOS-I-CANCEL, operation cancelled
 ```
 
 ## SHOW

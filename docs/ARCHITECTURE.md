@@ -308,6 +308,8 @@ When the MMU is on, it stays on in the panic path. The vectors, the stacks and t
 
 `uos_halt()` masks IRQs, shuts the services down with `why=halt`, sets the phase to `halt`, prints `ev=halt`, then `ev=idle`, and polls the maintenance port for good, as the panic path does. The device service's shutdown stops a running hardware watchdog on halt, so the terminal stays halted.
 
+`SET HALT` counts down 5 seconds before it calls either one, unless the line has `/NOWAIT`. The command returns `SH_WAIT` and pushes a partial screen, `countdown`, as a child of the job's screen. No call waits and no timer slot is used. The screen's `event()` reads `uos_ticks()` on each TICK and passes the TICK on. It takes every key and drops what is not Enter or a cancel key. It acts only while it is the top screen: a count that runs out under another screen ends when its `uncover()` runs. Each end blanks the row and pops the screen. The command's own end then writes the request file, prints its lines and halts or restarts. Before a halt the shell sets the status row to `SYSTEM HALTED. RESTART THE TERMINAL BY POWER.`, so the halted screen says what to do.
+
 ## The maintenance port
 
 The mini UART script channel. In QEMU it is the second serial port. On a Pi the mini UART reaches no pin. Each answer is complete lines that start with `| `, then `ok` or `err <reason>`.
@@ -707,7 +709,10 @@ stateDiagram-v2
 | `term scheme=<name>` | `SET TERMINAL /SCHEME` |
 | `uaf result=written users=` | `SYSUAF.DAT` was written |
 | `uaf result=refused why=lastadmin user=` | `AUTHORIZE` refused a change that left no enabled user with `SYSTEM` or `SECURITY`. Nothing was written |
-| `maint_req op=<write\|clear> result=<written\|kept\|removed\|none\|failed> rc=` | `SET HALT /MAINTENANCE` or `/NOMAINTENANCE` changed the request file, before the halt or restart |
+| `countdown state=start what=<restart\|shutdown> s=5 t=` | `SET HALT` starts its countdown, after `cmd state=start` |
+| `countdown s=<n>` | Once a second while the countdown is the top screen, 4 down to 1 |
+| `countdown state=end result=<zero\|skip\|cancel\|abort> t=` | The countdown ends: the count ran out, Enter, a cancel key, or the session ended or the job was dropped |
+| `maint_req op=<write\|clear> result=<written\|kept\|removed\|none\|failed> rc=` | `SET HALT /MAINTENANCE` or `/NOMAINTENANCE` changed the request file, after the countdown's end and before `cmd state=end` and the halt or restart |
 | `sh run=done status= result=<quoted>`, `sh run=refused rc=`, `sh run=refused why=covered` | The end of `sh run`. `covered`: another screen covers the shell |
 
 No marker holds a password or a command line.

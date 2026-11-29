@@ -98,7 +98,7 @@ The default user database, the same bytes as the card's fresh `SYSUAF.DAT`. `car
 
 ## MAINT.REQ
 
-The maintenance request, `/ROBCO/MAINT.REQ` on the boot volume. Its presence asks MFBootAgent for its maintenance screen at the next boot; the agent deletes it first. `SET HALT /MAINTENANCE` creates it with a plain create, not an atomic write, and writes one line, `UOS <user>` and CR LF. The format is RobCo-Core's: `BOOT_PROTOCOL.md`, "Maintenance request".
+The maintenance request, `/ROBCO/MAINT.REQ` on the boot volume. Its presence asks MFBootAgent for its maintenance screen at the next boot; the agent deletes it first. `SET HALT /MAINTENANCE` creates it at the end of its countdown, with a plain create, not an atomic write, and writes one line, `UOS <user>` and CR LF. The format is RobCo-Core's: `BOOT_PROTOCOL.md`, "Maintenance request".
 
 ## DEVICES.CFG
 

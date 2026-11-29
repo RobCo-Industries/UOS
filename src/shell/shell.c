@@ -34,6 +34,9 @@
  *   sh op=wait why=covered id= owe=<step|end>        a job waits under a screen, once
  *   sh op=resume id= owe=<step|end>                  the shell is on top again
  *   sh prog=<reg|start|done> n=                      test programs only
+ *   countdown state=start what=<restart|shutdown> s= t=   SET HALT counts down
+ *   countdown s=<n>                                  once a second on top, 4 to 1
+ *   countdown state=end result=<zero|skip|cancel|abort> t=
  * No marker holds a password: SET PASSWORD and AUTHORIZE read passwords
  * masked, and a command line never holds one.
  */
@@ -900,6 +903,7 @@ static void finish(void)
         k_memset(login_name, 0, sizeof(login_name));
         return;
     case SH_AFTER_HALT:
+        con_status_set("SYSTEM HALTED. RESTART THE TERMINAL BY POWER.");
         uos_halt();
     case SH_AFTER_RESTART:
         uos_reboot("shell");

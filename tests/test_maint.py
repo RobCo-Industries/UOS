@@ -28,6 +28,10 @@ def maint_marks(vm):
     return events(vm, "maint_req")
 
 
+def no_countdown(vm):
+    assert not events(vm, "countdown"), events(vm, "countdown")
+
+
 def test_restart_with_request(board, hooks_image, need_mtools, tmp_path):
     """OPER writes the request and the terminal restarts. A second request finds
     the file and leaves it. The file holds "UOS OPER" after both restarts."""
@@ -35,7 +39,7 @@ def test_restart_with_request(board, hooks_image, need_mtools, tmp_path):
     with alone(hooks_image, board, sd) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        _, _, s = expect(vm, "SET HALT RESTART /MAINTENANCE", "NORMAL")
+        _, _, s = expect(vm, "SET HALT RESTART /MAINTENANCE /NOWAIT", "NORMAL")
         assert "MAINTENANCE REQUESTED FOR THE NEXT START." in out(vm, s), out(vm, s)
         m = wait_marker(vm, "maint_req", 1)
         assert (m["op"], m["result"], m["rc"]) == ("write", "written", "ok"), m
@@ -46,10 +50,11 @@ def test_restart_with_request(board, hooks_image, need_mtools, tmp_path):
         assert evs.index("maint_req") < evs.index("reboot"), evs
         wait_ready(vm)
         login(vm, "OPER")
-        expect(vm, "SET HALT RESTART /MAINTENANCE", "NORMAL")
+        expect(vm, "SET HALT RESTART /MAINTENANCE /NOWAIT", "NORMAL")
         m = wait_marker(vm, "maint_req", 2)
         assert (m["op"], m["result"], m["rc"]) == ("write", "kept", "ok"), m
         vm.wait_for(READY_3, timeout=TIMEOUT)
+        no_countdown(vm)
     assert req_bytes(sd, tmp_path) == b"UOS OPER\r\n"
 
 
@@ -64,6 +69,7 @@ def test_without_oper_refused(board, hooks_image, need_mtools, tmp_path):
         expect(vm, "SHOW DEFAULT", "NORMAL")
         assert not maint_marks(vm)
         assert not events(vm, "reboot") and not events(vm, "halt")
+        no_countdown(vm)
     assert req_bytes(sd, tmp_path) is None
 
 
@@ -73,21 +79,23 @@ def test_failed_write_keeps_the_terminal_up(board, hooks_image, need_mtools, tmp
     with alone(hooks_image, board, shell_card(tmp_path)) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        res, _, _ = expect(vm, "SET HALT RESTART /MAINTENANCE", "NOMAINT")
+        res, _, _ = expect(vm, "SET HALT RESTART /MAINTENANCE /NOWAIT", "NOMAINT")
         assert res == ("%UOS-E-NOMAINT, maintenance request not written: directory not "
                        "found; the terminal stays up"), res
         m = wait_marker(vm, "maint_req", 1)
         assert (m["op"], m["result"], m["rc"]) == ("write", "failed", "dirnotfound"), m
-        expect(vm, "SET HALT /MAINTENANCE", "NOMAINT")
+        expect(vm, "SET HALT /MAINTENANCE /NOWAIT", "NOMAINT")
         expect(vm, "SHOW DEFAULT", "NORMAL")
         assert not events(vm, "reboot") and not events(vm, "halt")
+        no_countdown(vm)
     sd = shell_card(tmp_path, {REQ + "/": b""}, name="sd2.img")
     with alone(hooks_image, board, sd) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        expect(vm, "SET HALT RESTART /MAINTENANCE", "NOMAINT")
+        expect(vm, "SET HALT RESTART /MAINTENANCE /NOWAIT", "NOMAINT")
         assert wait_marker(vm, "maint_req", 1)["rc"] == "isdir"
         assert not events(vm, "reboot")
+        no_countdown(vm)
 
 
 def test_halt_with_request(board, hooks_image, need_mtools, tmp_path):
@@ -97,12 +105,13 @@ def test_halt_with_request(board, hooks_image, need_mtools, tmp_path):
     with alone(hooks_image, board, sd) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        expect(vm, "SET HALT /MAINTENANCE", "NORMAL")
+        expect(vm, "SET HALT SHUTDOWN /MAINTENANCE /NOWAIT", "NORMAL")
         vm.wait_for(IDLE, timeout=TIMEOUT)
         one(vm, "halt")
         m = one(vm, "maint_req")
         assert (m["op"], m["result"]) == ("write", "written"), m
         assert not events(vm, "reboot")
+        no_countdown(vm)
     assert req_bytes(sd, tmp_path) == b"UOS OPER\r\n"
 
 
@@ -113,19 +122,21 @@ def test_nomaintenance_removes_and_plain_halt_keeps(board, hooks_image, need_mto
     with alone(hooks_image, board, sd) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        expect(vm, "SET HALT RESTART /NOMAINTENANCE", "NORMAL")
+        expect(vm, "SET HALT RESTART /NOMAINTENANCE /NOWAIT", "NORMAL")
         m = wait_marker(vm, "maint_req", 1)
         assert (m["op"], m["result"], m["rc"]) == ("clear", "removed", "ok"), m
         vm.wait_for(REBOOTED, timeout=TIMEOUT)
+        no_countdown(vm)
     assert req_bytes(sd, tmp_path) is None
     sd = shell_card(tmp_path, {REQ: b"EARLIER\n"}, name="sd2.img")
     with alone(hooks_image, board, sd) as vm:
         wait_ready(vm)
         login(vm, "OPER")
-        expect(vm, "SET HALT", "NORMAL")
+        expect(vm, "SET HALT /NOWAIT", "NORMAL")
         vm.wait_for(IDLE, timeout=TIMEOUT)
         one(vm, "halt")
         assert not maint_marks(vm)
+        no_countdown(vm)
     assert req_bytes(sd, tmp_path) == b"EARLIER\n"
 
 
