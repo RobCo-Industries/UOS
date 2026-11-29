@@ -38,12 +38,12 @@ TEST(duplicates_are_refused)
 
 TEST(library_builtins_are_refused)
 {
-    static const char *const names[] = { "key", "char", "text", "dial", "wait", "stats" };
+    static const char *const names[] = { "key", "char", "text", "dial", "switch", "wait", "stats" };
     uos_maint_table_t t;
     unsigned i;
 
     uos_mt_init(&t);
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         CHECK_EQ(uos_mt_add(&t, names[i], f_a, NULL), UOS_MAINT_ERR_DUP);
     }
     CHECK_EQ(t.count, 0u);

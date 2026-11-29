@@ -8,7 +8,7 @@
 #include "uos_maint.h"
 
 /* The script channel answers these itself: a handler never sees them. */
-static const char *const builtins[] = { "key", "char", "text", "dial", "wait", "stats" };
+static const char *const builtins[] = { "key", "char", "text", "dial", "switch", "wait", "stats" };
 
 static int name_ok(const char *name)
 {

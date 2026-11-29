@@ -94,7 +94,7 @@ typedef struct {
 
 void uos_mt_init(uos_maint_table_t *t);
 /* Adds a command in name order. Refuses the library's built-in names
- * (key, char, text, dial, wait, stats): they never reach the table. */
+ * (key, char, text, dial, switch, wait, stats): they never reach the table. */
 int uos_mt_add(uos_maint_table_t *t, const char *name, uos_maint_fn fn, const char *help);
 /* The command named `name`, or NULL. */
 const uos_maint_cmd_t *uos_mt_find(const uos_maint_table_t *t, const char *name);
