@@ -10,8 +10,9 @@ SET keyword
   SET HALT [SHUTDOWN]       stops the system. Needs OPER. The screen
                             stays on: switch the power off and on.
   SET HALT RESTART          restarts the system. Needs OPER.
-                            Both count down 5 seconds first. Enter acts
-                            now. BACK or Ctrl-C cancels.
+                            Both count down 5 seconds first. RETURN or
+                            Enter acts now. BACK, STOP or Ctrl-C
+                            cancels.
   /NOWAIT                   acts at once, with no countdown
   /MAINTENANCE              asks for the maintenance image at the next
                             start

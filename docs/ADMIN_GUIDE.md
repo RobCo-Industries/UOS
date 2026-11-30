@@ -448,9 +448,9 @@ At boot and at the login:
 | `CARD: NO /UOS FOLDER. SYSTEM FILES ARE MISSING.` | A card without `/UOS` | Copy the `card/` tree onto it |
 | `%UOS-W-BADMENU, TERMINAL.CFG <text>: command line opened` | A user with `SYSTEM` or `SECURITY` has a menu file UOS refused | Fix or delete the file, see [Testing a menu](#testing-a-menu) |
 | `SETTINGS: SOME VALUES IGNORED` | `UOS.CFG` has a bad, unknown or out-of-range value, or a bad line | Fix the file. The serial line's `config` marker counts each kind. The login screen keeps the line in its header. |
-| `USER DATABASE MISSING. NO ONE CAN LOG IN.` | No `/UOS/SYSUAF.DAT` | Copy the file back, press F4 |
-| `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.` | The file does not load. `<WHY>` names the check, such as `CRC` | Copy a good file back, press F4 |
-| `LOGIN IS NOT AVAILABLE WITHOUT A UOS CARD.` | No card | Insert the card, press F4 |
+| `USER DATABASE MISSING. NO ONE CAN LOG IN.` | No `/UOS/SYSUAF.DAT` | Copy the file back, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
+| `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.` | The file does not load. `<WHY>` names the check, such as `CRC` | Copy a good file back, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
+| `LOGIN IS NOT AVAILABLE WITHOUT A UOS CARD.` | No card | Insert the card, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
 | `LOGIN IS NOT AVAILABLE: NO /UOS FOLDER.` | A card without `/UOS` | As above |
 | `TERMINAL LOCKED: TOO MANY FAILED LOGINS.` | Too many failed logins | Wait, or restart |
 | `TERMINAL LOCKED: PASSWORD RECOVERY FAILED.` | A lost password game | Wait, or restart |

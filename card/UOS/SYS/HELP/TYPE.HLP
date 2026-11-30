@@ -4,9 +4,10 @@ Shows the text of a file. With wildcards, shows each file in turn.
 
 Qualifiers:
   /PAGE  shows the text one screen at a time. Keys: UP and DOWN move a
-         line, LEFT and RIGHT a page, Q leaves.
+         line, LEFT and RIGHT a page, HOME and END go to the top
+         and the end, Q leaves.
 
-Ctrl-C stops the output.
+Ctrl-C or STOP stops the output.
 
 Example:
   TYPE NOTICE.TXT /PAGE
