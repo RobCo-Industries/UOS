@@ -214,6 +214,28 @@ def kbd_chord(vm, mods, name, hold_ms=0):
     kbd_lines(vm, lines)
 
 
+# The upper sign of each key that has one, as the terminal's layout gives it.
+KBD_SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./"))
+
+
+def kbd_type(vm, text):
+    """Types `text` on the keyboard: a small letter, a digit or a plain sign as its
+    key, a capital or an upper sign as SHIFT with its key, a blank as SPACE. At most
+    8 characters per write, so the input queue never fills."""
+    for i in range(0, len(text), 8):
+        lines = []
+        for ch in text[i:i + 8]:
+            if ch == " ":
+                lines += [f"kbd {KBD['SPACE']} 1", f"kbd {KBD['SPACE']} 0"]
+            elif ch in KBD:
+                lines += [f"kbd {KBD[ch]} 1", f"kbd {KBD[ch]} 0"]
+            else:
+                base = ch.lower() if ch.isalpha() else KBD_SHIFTED[ch]
+                lines += [f"kbd {KBD['SHIFT']} 1", f"kbd {KBD[base]} 1",
+                          f"kbd {KBD[base]} 0", f"kbd {KBD['SHIFT']} 0"]
+        kbd_lines(vm, lines)
+
+
 def state(vm):
     lines = answer(vm, "state")
     assert len(lines) == 1, lines
