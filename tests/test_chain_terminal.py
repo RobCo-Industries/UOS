@@ -17,7 +17,7 @@ from test_shell import expect, marks, wait_marker
 from uos import BOOT_ORDER, ROOT, TIMEOUT, _mtools, after_chain, answer, card_put, dump_until, \
     events, key, one, order, wait_ready
 
-POST = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio"]
+POST = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio", "keyboard"]
 
 
 def shipped(path):
