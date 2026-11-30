@@ -300,7 +300,7 @@ The Result column holds dated results. Each is one of four things. `Ran with a s
 | Keyboard, game | Leave `USERNAME:` empty and press `FN2` | The password game board, with `ALT+I/J/K/L` in its keys row | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
 | Keyboard, menu | Log in as `OPER`. `ALT` with `K`, `ALT` with `I`, `RETURN`. | The highlight moves down and up, the entry opens. The footer names `ALT+I/K` and `RETURN`. | An `@RC stage=uos ev=tui act=` marker | Not run |
 | Keyboard, restart | With no user file on the card, press `SHIFT` and `FN1` on the system screen | The notice names `SHIFT AND FN1`. The terminal restarts. | `@RC stage=uos ev=reboot source=user` | Not run |
-| Keyboard, typing under load | Type five keys during a long `TYPE` | All five show at the next prompt | The echo on the serial line | Not run |
+| Keyboard, fast typing | At a prompt, type `hello` as fast as you can, ten times, with `RETURN` after each | Every line reads `hello`: no key is lost, none comes twice, and the order holds | The echo on the serial line | Not run |
 | Keyboard with buttons | On a terminal with buttons, press a button at `USERNAME:`, then a key of the keyboard | The on-screen keyboard opens, then closes | `@RC stage=uos ev=osk state=open`, `ev=osk state=closed` | Not run |
 
 The diagnostics markers come from MFBootAgent's tests. The others come from `test_chain_terminal.py`, `test_chain_maint.py`, `test_buttons.py`, `test_hack.py`, `test_dev.py`, `test_sound.py` and `test_keyboard.py`. QEMU has no sound, so the sound row is the first time anyone listens to it on a board.

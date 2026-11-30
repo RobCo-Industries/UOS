@@ -81,7 +81,7 @@ Detail: [USER_MANUAL](USER_MANUAL.md#buttons-and-the-on-screen-keyboard).
 | BKSP, LEFT, RIGHT keys | Erase, move in the line |
 | ENTER key | Sends the line and closes |
 | CLOSE key, BACK | Closes and keeps the line |
-| Any key of the terminal's keyboard | Closes, keeps the line, then does its own job |
+| A key of the terminal's keyboard that sends something | Closes, keeps the line, then does its own job. `SHIFT`, `CTRL`, `ALT` and `LOCK` alone send nothing and close nothing |
 
 ### Menu
 

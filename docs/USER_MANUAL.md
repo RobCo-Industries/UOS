@@ -59,7 +59,7 @@ This manual prints these passwords, so anyone can read them. Change them before 
 
 ### The keyboard
 
-The terminal's keyboard has 65 keys: a block of letters with a number row, `TAB`, `LOCK`, `RETURN`, `BACK`, `STOP`, `END`, two `SHIFT`, two `CTRL` and two `ALT` keys and a space bar, then `HOME`, `FN1`, `FN2`, `FN3` and `ESC` beside the block. It has no Del key, no arrow keys and no F4 key. The arrows are `ALT` with `I` for UP, `J` for LEFT, `K` for DOWN and `L` for RIGHT. `ALT` with any other key does nothing. `SHIFT` with `FN1` is F4.
+The terminal's keyboard has 65 keys: a block of letters with a number row, `TAB`, `LOCK`, `RETURN`, `BACK`, `STOP`, `END`, two `SHIFT`, two `CTRL` and two `ALT` keys and a space bar, then `HOME`, `FN1`, `FN2`, `FN3` and `ESC` beside the block. It has no Del key, no arrow keys and no F4 key. The arrows are `ALT` with `I` for UP, `J` for LEFT, `K` for DOWN and `L` for RIGHT. `ALT` with any other letter, digit or sign key sends nothing, and so do `TAB` and the space bar with it. `RETURN`, `BACK`, `STOP`, `HOME`, `END`, `ESC` and the `FN` keys do their own job with `ALT` held. `SHIFT` with `FN1` is F4.
 
 | Key | At a prompt: `USERNAME:`, `PASSWORD:`, `$`, a question | In the menu and the holotape reader | In the pager | In the password game |
 |---|---|---|---|---|
