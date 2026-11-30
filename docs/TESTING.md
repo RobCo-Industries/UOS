@@ -83,6 +83,7 @@ The tests run from the repository root, so the ones that read the default card o
 | `test_build_deps.py` | The image build rebuilds an object after a header it includes changes, with `BUILD` spelled relative then absolute and the other way round. It compiles one object into `build/deptest` with the cross compiler and asks `make -q`. |
 | `test_sfx_table.py` | The committed sound tables: `sfx_table.py --check --full` renders them again and compares bytes, and `sfx_check.py` measures the dumped tables against the model. `make -n` shows that `make`, `make sdimage` and `make run` each run the check before they compile the table |
 | `test_sfx_preview.py` | The library's `tools/audio_preview.py` as `make sfx-preview` runs it. A hand-written log with one key sound gives a WAV of the right length that is not silent. A buffer the dumped tables lack gives the warning that stops the target |
+| `test_manual_keys.py` | The fourteen named keys of the library's layout table, `TAB` to `END`: each stands in code marks in the table of the user manual's section "The keyboard" and in the quick reference, and the section names the space bar. A new named key fails it. |
 | `test_mkholo.py` | `tools/mkholo.py`: build, list, check, the `rimg.py` lookup, every bad input, agreement with `holocheck`, a card `HOLO` folder with only `.HTP` files, each shipped tape against its source |
 
 ## Target tests
@@ -291,8 +292,18 @@ The Result column holds dated results. Each is one of four things. `Ran with a s
 | Shutdown | As `OPER`, type `SET HALT SHUTDOWN` and wait 5 seconds | The countdown row, then `SYSTEM HALTED. RESTART THE TERMINAL BY POWER.` on the bottom row | `@RC stage=uos ev=countdown state=start what=shutdown`, `ev=countdown state=end result=zero`, `ev=halt` | Not run |
 | Diagnostics | Press a key in the agent's countdown, move to `DIAG` and press Enter. In the image, press `A` to run all | The diagnostics image starts and waits. After `A` it runs its checks | `@RC stage=diag ev=ready`, then `ev=diag_done` after run all | Ran with a screen, 2026-11-28. Run all ended with `ev=diag_done ok=6 fail=0 absent=2 skipped=1`, and a person judged the eight video patterns good. |
 | Sound | Set `[audio] sound = on` in `UOS.CFG`, restart, type a wrong then a right password | A low sound, then a short rising one | `@RC stage=uos ev=sound result=on` | Not run |
+| Keyboard, boot | Set `[input] keyboard = on` in `UOS.CFG`, power on with the keyboard on the bus | The login screen | `@RC stage=uos ev=keyboard result=active` | Not run |
+| Keyboard, login | Type `guest`, `RETURN`, then `GUEST` with `SHIFT` held, `RETURN` | `USERNAME: guest`, five `*`, the shell banner | `@RC stage=uos ev=login user=GUEST result=ok` | Not run |
+| Keyboard, lock | At `USERNAME:`, press `LOCK`, type a letter, press `LOCK` again, type a letter | The lamp lights and goes dark. A capital, then a small letter. | The echo on the serial line | Not run |
+| Keyboard, stop | At `$`, type some text and press `STOP`. Again with `CTRL` and `C`. | The line clears both times | A new `@RC stage=uos ev=sh state=prompt kind=cmd` after each | Not run |
+| Keyboard, held key | At `$`, hold a letter for one second | The letter repeats | The echo on the serial line | Not run |
+| Keyboard, game | Leave `USERNAME:` empty and press `FN2` | The password game board, with `ALT+I/J/K/L` in its keys row | `@RC stage=uos ev=login state=hack`, `ev=hack op=start` | Not run |
+| Keyboard, menu | Log in as `OPER`. `ALT` with `K`, `ALT` with `I`, `RETURN`. | The highlight moves down and up, the entry opens. The footer names `ALT+I/K` and `RETURN`. | An `@RC stage=uos ev=tui act=` marker | Not run |
+| Keyboard, restart | With no user file on the card, press `SHIFT` and `FN1` on the system screen | The notice names `SHIFT AND FN1`. The terminal restarts. | `@RC stage=uos ev=reboot source=user` | Not run |
+| Keyboard, typing under load | Type five keys during a long `TYPE` | All five show at the next prompt | The echo on the serial line | Not run |
+| Keyboard with buttons | On a terminal with buttons, press a button at `USERNAME:`, then a key of the keyboard | The on-screen keyboard opens, then closes | `@RC stage=uos ev=osk state=open`, `ev=osk state=closed` | Not run |
 
-The diagnostics markers come from MFBootAgent's tests. The others come from `test_chain_terminal.py`, `test_chain_maint.py`, `test_buttons.py`, `test_hack.py`, `test_dev.py` and `test_sound.py`. QEMU has no sound, so the sound row is the first time anyone listens to it on a board.
+The diagnostics markers come from MFBootAgent's tests. The others come from `test_chain_terminal.py`, `test_chain_maint.py`, `test_buttons.py`, `test_hack.py`, `test_dev.py`, `test_sound.py` and `test_keyboard.py`. QEMU has no sound, so the sound row is the first time anyone listens to it on a board.
 
 ### Results
 
