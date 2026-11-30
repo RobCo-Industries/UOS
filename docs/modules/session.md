@@ -221,7 +221,7 @@ At start it reads `[login]` and `/UOS/SYSUAF.DAT` with `vfs_sys_read_all()`, at 
 | `missing` | No `SYSUAF.DAT` | `USER DATABASE MISSING. NO ONE CAN LOG IN.` |
 | `damaged` | A read error or a failed `uaf_load()` | `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.`, and `state` shows `error=userdb` |
 
-In every state but `ok` the first screen stays, with a second row that says what to do, and F4 restarts the terminal. No login runs. The diagnostic keys of the first screen still work; they change nothing.
+In every state but `ok` the first screen stays, with a second row that says what to do, and F4 restarts the terminal. With the matrix keyboard active that row names SHIFT AND FN1 in place of F4, such as `INSERT A UOS CARD, THEN PRESS SHIFT AND FN1 TO RESTART.` No login runs. The diagnostic keys of the first screen still work; they change nothing.
 
 ### Context rules
 

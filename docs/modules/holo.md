@@ -146,6 +146,8 @@ Layout of both list screens, 30 lines of at most 78 characters:
 | 28 | 78 `-` | same |
 | 29 | `UP/DOWN move   ENTER open tape   BACK leave reader` | `UP/DOWN move   ENTER read entry   BACK tape list` |
 
+Line 29 is `HF_ROW_FOOTER`. With the matrix keyboard active the screen shows it as `ALT+I/K move   RETURN open tape   BACK leave reader` or `ALT+I/K move   RETURN read entry   BACK tape list`. No other line changes.
+
 `>` marks the selection; other rows start with two spaces. A damaged tape shows `DAMAGED: <reason>` in place of its title. An unchecked tape shows `NOT CHECKED: select it to try again`, 34 characters after the file name, so the row stays within 78. An empty list shows `  No holotapes found in SYS$HOLO.` on line 3. The window holds 25 rows and scrolls to keep the selection in view.
 
 ## The screen
@@ -170,7 +172,7 @@ The screen follows the model's actions:
 - `HF_ACT_CLOSE`: `vfs_free()` of the tape.
 - `HF_ACT_EXIT`: the screen pops.
 
-UP and DOWN move, SELECT or RIGHT is ENTER, BACK or LEFT is BACK. `hs_key()` maps the keys: a held UP or DOWN repeats, ENTER and BACK take only the press, so a held key does one step. Rows starting with `>` show in inverse. The screen adds its own lines to the model's layout with `hs_apply()`:
+UP and DOWN move, SELECT or RIGHT is ENTER, BACK or LEFT is BACK. On the matrix keyboard ALT with I and K move, RETURN or ALT with L opens, BACK, ESC or ALT with J goes back. `hs_key()` maps the keys: a held UP or DOWN repeats, ENTER and BACK take only the press, so a held key does one step. Rows starting with `>` show in inverse. The screen adds its own lines to the model's layout with `hs_apply()`:
 
 | Case | Line |
 |---|---|

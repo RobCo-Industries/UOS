@@ -198,6 +198,7 @@ SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 ```
 
+- With the matrix keyboard active, the row on the screen names its key: `SYSTEM RESTARTS IN 5 SECONDS.  RETURN: NOW  BACK OR CTRL-C: CANCEL`. The PL011 line keeps `ENTER`: a serial terminal has an Enter key.
 - Keys during the countdown:
 
 | Key | Does |
@@ -205,6 +206,8 @@ SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 | Enter on the serial line, the SELECT button | Ends the countdown and the action runs. Not during the first half second: the Enter that sent the line, a doubled Enter or a held key never acts. |
 | Ctrl-C | Cancels |
 | The BACK button, and Backspace, Delete or a lone Esc on the serial line | Cancels |
+| RETURN on the matrix keyboard | As Enter |
+| BACK, ESC, STOP, or CTRL with C on the matrix keyboard | Cancels |
 | Any other key, and a held key's repeats | Dropped |
 
 - A cancel blanks the row and ends the command with `%UOS-I-CANCEL, operation cancelled`. Nothing is written and nothing stops.
@@ -247,7 +250,7 @@ Format: `SHOW keyword [/OUTPUT=file]`. `/OUTPUT` writes the text to a file, only
 | `SYSTEM` | Version, system name, uptime, card state `ok`, `none`, `notree` or `gone`, devices, users, a `Buttons` line with the boot step's result: `active`, `disabled_stuck`, `off`, `error` or `checking`, and a `Keyboard` line: `active`, `absent`, `off`, `error`, or `lost` when an active keyboard stopped answering |
 | `TIME` | The date from the clock chip. With no chip, the uptime and `%UOS-W-NOCLOCK`. |
 | `DEVICES [name]` | The device header and one status line per device, read through `DEV:`. When `DEVICES.CFG` had errors or could not be read, the list ends with a `%DEVICE-W-CFGERR` line, such as `%DEVICE-W-CFGERR, DEVICES.CFG has N errors: the serial line names each`. The [admin guide](ADMIN_GUIDE.md) lists its four texts |
-| `TERMINAL` | Columns, rows, text rows and the color scheme |
+| `TERMINAL` | Columns, rows, text rows, the color scheme and the input line: `Serial echo on the PL011, keyboard from the serial line and the buttons`, or with the matrix keyboard active `Serial echo on the PL011, keys from the keyboard, serial line and buttons` |
 | `MEMORY` | The kernel heap: total, used, free, largest free block, blocks |
 
 The card state reads `Card gone` once a file command has met an empty slot. A card put back is not used until UOS restarts. A board whose slot reports no card detect gives read errors and keeps `Card ok`. None of this is checked on real hardware yet.

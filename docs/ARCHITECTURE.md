@@ -31,6 +31,7 @@ A pure file has no hardware access, no kernel calls and no allocation. Its state
 | `src/kernel/buttons.c` | The six button pins and the `buttons` step's result, `uos_buttons.h` |
 | `src/kernel/keyboard.c` | The `keyboard` step's result, its fault rule and the `SHOW SYSTEM` word, `uos_keyboard.h` |
 | `src/kernel/bootlines.c` | The first screen's text, `bootlines.h` |
+| `src/kernel/keytext.c` | The key names of the matrix keyboard in fixed screen text, `uos_keytext.h` |
 | `src/kernel/maintreg.c` | The maintenance command table and its word splitting, `uos_maint.h` |
 | `src/kernel/service.c` | The rules that run the service table, `uos_service.h` |
 | `src/kernel/u64dec.c` | Decimal text of a 64-bit value with no division, `uos_u64.h` |
@@ -286,9 +287,9 @@ The invariant: when the covering screen leaves, every screen of the unit that ow
 `first.c` shows the banner from `bootlines.c` for half a second. Then one of two things happens:
 
 - When the session service loaded the user database, it called `uos_first_set_next()` at its init. The login screen replaces the first screen and `ready` says `screen=login`.
-- Otherwise the first screen stays as the system screen: the system name, two notice rows the session service set with `uos_first_set_notice()`, the card state, the settings state, the clock if a clock chip answered, and the last key. The notice says what is missing and what to do. F4 then restarts the terminal through `uos_reboot("user")`. A periodic one-second timer refreshes the clock.
+- Otherwise the first screen stays as the system screen: the system name, two notice rows the session service set with `uos_first_set_notice()`, the card state, the settings state, the clock if a clock chip answered, and the last key. The notice says what is missing and what to do. F4 then restarts the terminal through `uos_reboot("user")`. On the matrix keyboard SHIFT with FN1 sends F4, and with that keyboard active the notice names those keys. A periodic one-second timer refreshes the clock.
 
-Two keys test the timers. F1 starts a periodic timer of 10 ticks that fires 10 times, with an `ev=timer name=probe` marker each time. F2 starts a one-shot timer that a second timer cancels before it is due, and a third timer reports whether it fired. While a probe runs, its key is ignored, repeats included.
+Two keys test the timers, FN1 and FN2 on the matrix keyboard. F1 starts a periodic timer of 10 ticks that fires 10 times, with an `ev=timer name=probe` marker each time. F2 starts a one-shot timer that a second timer cancels before it is due, and a third timer reports whether it fired. While a probe runs, its key is ignored, repeats included.
 
 The banner lines are lore: in-world text, original to UOS.
 
@@ -525,9 +526,9 @@ The library's serial parser turns ESC, BS and DEL all into BACK, so BACK is back
 
 The on-screen keyboard opens on F4 or on any GPIO button event while a line is read. F4 from the matrix keyboard opens nothing. The event that opens it does nothing else. A character, or a key press or repeat, from the matrix keyboard closes it and goes to the line editor only, so RETURN there accepts the line and never types the highlighted key. It covers the bottom 5 rows; an input row under it moves to the row above. Each event goes to `osk_handle()` first, and its output goes to the line editor. The console keeps no saved layers, so when the keyboard closes, the read screen calls `uos_screen_expose()`: the stack redraws the screens below, then the read line. GPIO input is off for now, so the tests open the keyboard with F4 and `osk open`.
 
-`con_page_text(owner, title, text, len, cb, ctx)` pushes a full-screen pager: a title row, 28 rows of body at 78 columns and a status row `line A to B of N` with the keys. It copies the text into the kernel heap with every byte outside printable ASCII as `.`, and allocates the pager's index there. It frees both when the person leaves. Texts up to 1 MiB are accepted; a 64 KiB text wraps in one loop pass. An empty text shows `(no text)`. One pager runs at a time.
+`con_page_text(owner, title, text, len, cb, ctx)` pushes a full-screen pager: a title row, 28 rows of body at 78 columns and a status row `line A to B of N` with the keys, named for the matrix keyboard when it is active. It copies the text into the kernel heap with every byte outside printable ASCII as `.`, and allocates the pager's index there. It frees both when the person leaves. Texts up to 1 MiB are accepted; a 64 KiB text wraps in one loop pass. An empty text shows `(no text)`. One pager runs at a time.
 
-`out.c` holds `con_print()`, `con_message()` for `%FAC-S-IDENT, text` lines from `dcl_format_message()`, `con_clear_rows()`, a status row at the bottom (`con_status_set()`, `con_status_clear()`, `con_status_redraw()`) and `con_pause()`, a "press a key" screen. `con_print()` cuts a line at the screen width and also sends it to the PL011.
+`out.c` holds `con_print()`, `con_message()` for `%FAC-S-IDENT, text` lines from `dcl_format_message()`, `con_clear_rows()`, a status row at the bottom (`con_status_set()`, `con_status_clear()`, `con_status_redraw()`) and `con_pause()`, a "press a key" screen. A fresh key press or a character ends it; a repeated character does not, so a held key does not run through it. `con_print()` cuts a line at the screen width and also sends it to the PL011.
 
 The read screen echoes the line on the PL011 for a person on a serial terminal. `le_serial()`, pure, turns each redraw the line editor asks for into bytes: a carriage return, the prompt, the window as the screen shows it, then `ESC [ K` to erase the rest of the line. When the cursor is not at the end, a second carriage return, the prompt and the text up to the cursor put it back in place. A cursor move sends only that second part. The echo assumes a terminal that knows carriage return and `ESC [ K`, as every terminal program does, and nothing else. A masked read shows `*`. The on-screen keyboard's rows are never echoed. The line ends with the read.
 
@@ -605,7 +606,7 @@ Its init calls `sess_set_next()`, so the welcome screen hands over to the `shell
 
 Output goes through `con_print()`, so it scrolls in the console's text rows and also reaches the PL011. The shell keeps the last 40 rows it printed. Its screen is full: `draw()` clears the console and repaints those rows, so a pop or `uos_screen_expose()` over it redraws from the shell up, after the pager, the holotape reader or the on-screen keyboard.
 
-The shell follows the held-key rule of [Screens](#screens). Its own screen acts on Ctrl-C only, a character from the serial line with no repeat: each Ctrl-C is a new press. While a command runs, the shell screen takes every other key and drops it. Typed characters and moves repeat in the `$` read, a `/CONFIRM` question and the on-screen keyboard. SELECT accepts a read on its press only. The pager pages on held arrows and leaves on a fresh BACK; Ctrl-C leaves it with `CON_CANCEL`. The stack drops the repeats of the key that closed a read or the pager, so a held SELECT answers one question and a held BACK leaves one pager. `TYPE /PAGE` uses `con_page_text()`.
+The shell follows the held-key rule of [Screens](#screens). Its own screen acts on Ctrl-C only: character 3, from the serial line or from STOP or CTRL with C on the matrix keyboard. A held STOP repeats it. A repeat during a cancelled command sets the same cancel flag again and does nothing more. While a command runs, the shell screen takes every other key and drops it. Typed characters and moves repeat in the `$` read, a `/CONFIRM` question and the on-screen keyboard. SELECT accepts a read on its press only. The pager pages on held arrows and leaves on a fresh BACK; Ctrl-C leaves it with `CON_CANCEL`. The stack drops the repeats of the key that closed a read or the pager, so a held SELECT answers one question and a held BACK leaves one pager. `TYPE /PAGE` uses `con_page_text()`.
 
 #### The executor
 
