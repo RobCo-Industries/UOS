@@ -43,6 +43,7 @@ timeout_ms = 8000
 
 [input]
 buttons = on
+keyboard = auto
 
 [audio]
 sound = off
@@ -66,6 +67,7 @@ trace = off
 | `watchdog` | `enabled` | as `hack` `enabled`. Turns the hardware watchdog on. Keep it off in QEMU, which resets at once when it starts | off |
 | `watchdog` | `timeout_ms` | 1000 to 15000: the time without a loop tick before the board resets | 8000 |
 | `input` | `buttons` | as `hack` `enabled`. Starts the six panel buttons at boot | on |
+| `input` | `keyboard` | `auto`, `on` or `off`. `auto` looks for the matrix keyboard and goes on without it. `on` also sets the last error to `keyboard` when no keyboard answers. `off` starts nothing | `auto` |
 | `audio` | `sound` | as `hack` `enabled`. Starts the audio driver and the rest ramp at boot, and plays the key sounds. | off |
 | `audio` | `fan` | as `hack` `enabled`. Plays the fan loop under the other sounds when `sound` is on. | off |
 | `audio` | `volume` | 0 to 100 | 80 |
@@ -80,7 +82,7 @@ Rules:
 - When a key repeats, the last one wins.
 - A line that does not parse stops the reader. The keys before it apply.
 
-The kernel reads `UOS.CFG` at boot. The session service applies `[login]`, see [session](modules/session.md#the-session-service). The device service reads `[watchdog]`, see [The watchdogs](ARCHITECTURE.md#the-watchdogs). The `buttons` boot step reads `[input]`, see [Boot order](ARCHITECTURE.md#boot-order). The sound service reads `[audio]`, see [Sound](ARCHITECTURE.md#sound). The password game reads `[hack]` each time it starts, see [hack](modules/hack.md#the-screen):
+The kernel reads `UOS.CFG` at boot. The session service applies `[login]`, see [session](modules/session.md#the-session-service). The device service reads `[watchdog]`, see [The watchdogs](ARCHITECTURE.md#the-watchdogs). The `buttons` and `keyboard` boot steps read `[input]`, see [Boot order](ARCHITECTURE.md#boot-order). The sound service reads `[audio]`, see [Sound](ARCHITECTURE.md#sound). The password game reads `[hack]` each time it starts, see [hack](modules/hack.md#the-screen):
 
 - `enabled = no` refuses the game.
 - `user` is the account a won game logs in. The game refuses an account that does not exist, is disabled or has the `NOHACK` flag. The shipped default is `GUEST`, the account with no privilege. `ADMIN` and `OPER` carry `NOHACK` on the default card.

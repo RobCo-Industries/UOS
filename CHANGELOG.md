@@ -6,6 +6,8 @@ All notable changes to UOS are recorded here. The format follows [Keep a Changel
 
 ### Added
 
+- RobCo-Core moves to `5e7a229`. It brings the TCA8418 keypad scanner driver, the terminal's keyboard layout and an input backend for it, makes `ROBCO78` images want ABI major 2 by default, and adds spec text. UOS holotapes still load: the holotape reader checks the major itself.
+- The matrix keyboard. `UOS.CFG [input] keyboard = auto|on|off`, default `auto`, and a `keyboard` boot step after `rtc` that starts the library's keyboard backend with the terminal's layout. Held keys repeat after 500 ms, then every 150 ms, characters too. `auto` goes on without a keyboard. `on` sets the last error to `keyboard` when none answers. `off` starts nothing. The step prints `keyboard result=<active|absent|off|error> rc= attach= setting= ms=`. Every `config` marker gains `keyboard=` after `buttons=`, `SHOW SYSTEM` gains a `Keyboard` line, and `kbd` joins the library built-in names the command registry refuses. `UOS_MARK_MAX` grows from 544 to 576 bytes. `tests/host/test_keyboard.c` and `tests/test_keyboard.py` check it. QEMU has no model of the chip, so no test sees a keyboard that answers, and nothing ran on hardware.
 - `uptime` ends with `dropped=<n>`, the count of events the event queue refused since boot.
 - The marker `hack op=seed src=<hw|timer|fixed> rc=` at each game start says where the game's seed came from, and never carries the seed. A failed generator read now shows on the serial line as `src=timer`. `tests/test_hack.py` checks `src=hw` and `src=fixed`.
 - `CARD_NOTE=<file>` puts that file on the card as `/ROBCO/VERSIONS.TXT`, for `make sdimage` with or without `CHAIN=1` and for `make bootdir`. `tests/tools/test_card_note.py` checks it.
