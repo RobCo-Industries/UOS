@@ -64,7 +64,7 @@ Repeat events: a held arrow keeps moving. A held SELECT repeats only on BKSP, LE
 | `osk_layout_char` | Gives the character at a layer, row and column. |
 | `osk_strerror` | One line of text for a result or error code. |
 
-`osk_handle` ignores events when the keyboard is closed. When open it ignores `INPUT_EV_CHAR`, `INPUT_EV_DIAL` and keys other than the arrows, SELECT and BACK, so serial typing goes on to the line editor.
+`osk_handle` ignores events when the keyboard is closed. When open it ignores `INPUT_EV_CHAR`, `INPUT_EV_DIAL` and keys other than the arrows, SELECT and BACK, so serial typing goes on to the line editor. An event from the matrix keyboard never reaches it: it closes the on-screen keyboard and goes to the line editor.
 
 The password flag only travels with the model. The line editor masks the line.
 
@@ -77,7 +77,7 @@ The password flag only travels with the model. The line editor masks the line.
 | `OSK_KEYS` | 58 | Keys per layer. |
 | `OSK_LAYERS` | 2 | Layers. |
 | `OSK_ROW_BUF` | 81 | Bytes `osk_row_text` needs. |
-| `OSK_SRC` | 3 | `source` of emitted events. |
+| `OSK_SRC` | 255 | `source` of emitted events. The library owns the low source numbers, so no backend shares this one. |
 | `OSK_ERR_FULL` | -1 | The queue lacks room. Nothing is emitted and the state does not change. A key needs 2 free slots. |
 | `OSK_ERR_ARG` | -2 | Bad argument. |
 | `OSK_ERR_SPACE` | -3 | Buffer too small. Nothing is written. |
@@ -85,4 +85,4 @@ The password flag only travels with the model. The line editor masks the line.
 
 ## What the caller does
 
-The caller opens the keyboard when a line is being read and a GPIO button event arrives, or on a dedicated key. One button does not open it: at `USERNAME:`, on an empty line, BACK from a button starts the password game, as F2 does. `cv_alt_key()` in `src/console/conview.c` decides that case. A BACK from the serial line never starts the game. It passes each input event to `osk_handle` first. On `OSK_IGNORED` it gives the event to the line editor. After each call it drains `osk_pop` into the line editor. It must not feed emitted events back into `osk_handle`. They carry `source` 3 so the caller can tell them apart. The caller draws `osk_row_text` rows on the rows `osk_screen_rows` gives and paints the highlighted cell in inverse.
+The caller opens the keyboard when a line is being read and a GPIO button event arrives, or on a dedicated key, F4. F4 from the matrix keyboard opens nothing: a person at that keyboard has no use for the on-screen one. A character, or a key press or repeat, from the matrix keyboard closes an open on-screen keyboard and goes to the line editor only. `cv_closes_osk()` in `src/console/conview.c` decides that case. One button does not open it: at `USERNAME:`, on an empty line, BACK from a button starts the password game, as F2 does. `cv_alt_key()` in `src/console/conview.c` decides that case. A BACK from the serial line never starts the game. It passes each input event to `osk_handle` first. On `OSK_IGNORED` it gives the event to the line editor. After each call it drains `osk_pop` into the line editor. It must not feed emitted events back into `osk_handle`. They carry `source` 255 so the caller can tell them apart. The caller draws `osk_row_text` rows on the rows `osk_screen_rows` gives and paints the highlighted cell in inverse.
