@@ -224,9 +224,14 @@ void uos_first_set_next(uos_screen_t *s);
 /*
  * The two notice rows of the system screen, copied and cut to 79
  * characters; NULL restores the default text. `reboot_key` non-zero lets
- * F4 restart the terminal from that screen. Loop or service init.
+ * F4 restart the terminal from that screen: SHIFT with FN1 on the matrix
+ * keyboard sends F4. The caller names the key in row1. Loop or service init.
  */
 void uos_first_set_notice(const char *row0, const char *row1, int reboot_key);
+
+/* 1 when the screens name the keys of the matrix keyboard: the keyboard
+ * step found it active. Fixed for the whole run. */
+int uos_kbd_named(void);
 
 /* The tick of the last key or character the loop took from the input
  * layer. Any context. */

@@ -373,6 +373,16 @@ static void start_keyboard(void)
              (unsigned)ms);
 }
 
+int uos_kbd_named(void)
+{
+#if defined(UOS_TEST_KBD_NAMES) && UOS_TEST_KBD_NAMES
+    /* Test builds only: QEMU has no model of the chip. */
+    return 1;
+#else
+    return uos.keyboard == UOS_KBD_R_ACTIVE;
+#endif
+}
+
 #if defined(UOS_TEST_EARLY_FAULT) && UOS_TEST_EARLY_FAULT
 /* Test builds only: an undefined instruction just after the exception hook. */
 __attribute__((noipa)) void uos_test_early_fault(void)

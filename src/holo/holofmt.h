@@ -110,6 +110,7 @@ char hf_display_char(uint8_t c);
 
 #define HF_COLS         80u
 #define HF_ROWS         30u
+#define HF_ROW_FOOTER   29u     /* the keys row: fixed text only */
 #define HF_LINE_MAX     78u
 #define HF_LINE_SIZE    (HF_LINE_MAX + 1u)
 #define HF_LIST_ROWS    25u         /* rows 3 to 27 */

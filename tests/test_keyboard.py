@@ -3,17 +3,22 @@ the login, the game, the menu and the on-screen keyboard. QEMU has no model of t
 scanner, so the start always finds no chip, and every key comes from a `kbd`
 line of the maintenance port, which goes through the real layout and keymap."""
 
+import re
 import time
 
-from test_console import line_row, start_read
+from harness.boot import SCRIPT_PORT
+from test_console import BODY, LONG_LINES, line_row, rows_of, start_read
+from test_console import status as pager_status
 from test_hack import at_login, hack_card
 from test_hack import cfg as hack_cfg
+from test_holo import open_reader
 from test_hack import state as hack_state
-from test_login import n_marks, sess_state, uaf_card
+from test_login import DEFAULT_UAF, n_marks, sess_state, uaf_card
 from test_menu import act, login_menu, menu_card, menu_state, stack, wait_menu
-from test_shell import expect, login, out, shell_card
-from uos import (TIMEOUT, alone, answer, dump_until, events, kbd, kbd_chord, kbd_lines,
-                 kbd_type, KBD, key, one, order, state, uos_card, wait_marker, wait_ready)
+from test_shell import expect, login, out, send_line, shell_card
+from uos import (TIMEOUT, alone, answer, card, card_tree, dump_until, events, kbd, kbd_chord,
+                 kbd_lines, kbd_type, KBD, key, one, order, state, uos_card, wait_marker,
+                 wait_ready)
 
 CFG = b"[system]\nname = TEST TERMINAL\n"
 
@@ -366,3 +371,177 @@ def test_a_matrix_key_closes_the_on_screen_keyboard(board, hooks_image, need_mto
         dump_until(vm, lambda rows: line_row(vm)[1]["row"] != before["row"])
         _, after = line_row(vm)
         assert after["open"] == "1", after
+
+
+# The pager's key hints for a terminal without the matrix keyboard.
+PLAIN_HINTS = "  UP/DN line  LT/RT page  F3/F4 ends  BACK quit"
+KBD_HINTS = "  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit"
+
+
+def page_tops(vm):
+    return [m["top"] for m in vm.markers() if m.get("stage") == "uos" and
+            m.get("ev") == "page" and "top" in m]
+
+
+def next_top(vm, n):
+    """The top of the n-th `page top=` marker."""
+    deadline = time.monotonic() + TIMEOUT
+    while True:
+        tops = page_tops(vm)
+        if len(tops) >= n:
+            return int(tops[n - 1])
+        assert time.monotonic() < deadline, (n, vm.serial)
+        time.sleep(0.02)
+
+
+def test_pager_keys_of_the_keyboard(board, uos_image, need_mtools, tmp_path):
+    with alone(uos_image, board, uos_card(tmp_path)) as vm:
+        wait_ready(vm)
+        answer(vm, "page long")
+        n = 1
+        assert next_top(vm, n) == 0
+        end = LONG_LINES - BODY
+        kbd(vm, "k")
+        kbd(vm, "j")
+        kbd(vm, "SPACE")
+        n += 1
+        assert next_top(vm, n) == BODY
+        steps = [(lambda: answer(vm, "char j"), BODY + 1),
+                 (lambda: answer(vm, "char k"), BODY),
+                 (lambda: kbd(vm, "END"), end),
+                 (lambda: kbd(vm, "HOME"), 0),
+                 (lambda: kbd_chord(vm, ["SHIFT"], "FN1"), end),
+                 (lambda: kbd(vm, "FN3"), 0),
+                 (lambda: kbd_chord(vm, ["ALT"], "k"), 1),
+                 (lambda: kbd_chord(vm, ["ALT"], "i"), 0),
+                 (lambda: kbd(vm, "FN2"), BODY),
+                 (lambda: kbd(vm, "FN1"), 0)]
+        for send, want in steps:
+            send()
+            n += 1
+            assert next_top(vm, n) == want, (n, page_tops(vm))
+        assert pager_status(rows_of(vm)).endswith(PLAIN_HINTS)
+        kbd(vm, "q")
+        wait_marker(vm, "page result=done", 1)
+        answer(vm, "page long")
+        n += 1
+        assert next_top(vm, n) == 0
+        kbd(vm, "STOP")
+        wait_marker(vm, "page result=cancel", 1)
+
+
+def test_the_notice_names_shift_and_fn1(board, kbd_names_image, need_mtools, tmp_path):
+    bad = bytearray(DEFAULT_UAF)
+    bad[40] ^= 0xFF
+    with alone(kbd_names_image, board, uaf_card(tmp_path, uaf=bytes(bad))) as vm:
+        wait_ready(vm)
+        dump_until(vm, lambda r: "RESTORE /UOS/SYSUAF.DAT FROM A BACKUP, THEN PRESS "
+                                 "SHIFT AND FN1 TO RESTART." in r)
+        kbd(vm, "FN1")
+        wait_marker(vm, "timer name=probe", 1)
+        assert not events(vm, "reboot")
+        # The restart may cut the reply: no answer is read.
+        vm.send(f"kbd {KBD['SHIFT']} 1\nkbd {KBD['FN1']} 1\n", port=SCRIPT_PORT)
+        vm.wait_for(re.compile(r"@RC stage=uos ev=reboot source=user\r?\n"), timeout=TIMEOUT)
+        vm.wait_for(re.compile(r"(@RC stage=uos ev=ready [^\n]*\n[\s\S]*){2}"),
+                    timeout=TIMEOUT)
+
+
+MENU_FORM = "ALT+I/K: move  1-9: pick  RETURN: choose  BACK: log out"
+
+
+def test_the_menu_names_the_keys(board, kbd_names_image, need_mtools, tmp_path):
+    with alone(kbd_names_image, board, menu_card(tmp_path)) as vm:
+        login_menu(vm)
+        dump_until(vm, lambda r: r[29].strip() == MENU_FORM)
+        kbd(vm, "ESC")
+        wait_menu(vm, state="confirm")
+        dump_until(vm, lambda r: r[27].strip() == "Log out? RETURN: yes  BACK: no" and
+                   r[29].strip() == "RETURN: log out  BACK: stay")
+        kbd(vm, "BACK")
+        wait_menu(vm, state="menu")
+        dump_until(vm, lambda r: r[29].strip() == MENU_FORM)
+
+
+DATA_MENU = b"""[terminal]
+title = PRESS ENTER OR F4
+
+[entry 1]
+label = ENTER THE VAULT
+type = text
+target = ENTER.TXT
+
+[entry 2]
+label = UP/DOWN SELECT ARROWS
+type = text
+target = ENTER.TXT
+"""
+
+
+def test_data_rows_keep_their_text(board, kbd_names_image, need_mtools, tmp_path):
+    files = card_tree({"/UOS/UOS.CFG": CFG, "/UOS/HOME/OPER/TERMINAL.CFG": DATA_MENU})
+    with alone(kbd_names_image, board, card(tmp_path, files)) as vm:
+        login_menu(vm)
+        rows = dump_until(vm, lambda r: r[29].strip() == MENU_FORM)
+        text = "\n".join(rows)
+        for words in ("PRESS ENTER OR F4", "> ENTER THE VAULT", "UP/DOWN SELECT ARROWS"):
+            assert words in text, rows
+        answer(vm, "menu pick 0")
+        rows = dump_until(vm, lambda r: "ENTER.TXT" in r[27])
+        assert rows[27].strip() == "File ENTER.TXT not found", rows
+
+
+def test_the_reader_names_the_keys(board, kbd_names_image, need_mtools, tmp_path):
+    with alone(kbd_names_image, board, card(tmp_path, card_tree())) as vm:
+        wait_ready(vm)
+        open_reader(vm)
+        dump_until(vm, lambda r: r[29].strip() ==
+                   "ALT+I/K move   RETURN open tape   BACK leave reader")
+        answer(vm, "holo pick 1")
+        assert wait_marker(vm, "holo op=load", 1)["result"] == "ok"
+        dump_until(vm, lambda r: r[29].strip() ==
+                   "ALT+I/K move   RETURN read entry   BACK tape list")
+
+
+def test_the_game_names_the_keys(board, kbd_names_image, need_mtools, tmp_path):
+    with alone(kbd_names_image, board, hack_card(tmp_path, hack_cfg())) as vm:
+        wait_ready(vm)
+        at_login(vm)
+        kbd(vm, "FN2")
+        wait_marker(vm, "hack op=start", 1)
+        form = "ALT+I/J/K/L MOVE   RETURN TRIES A WORD OR BRACKETS   BACK LEAVES"
+        dump_until(vm, lambda r: any(row.strip() == form for row in r))
+
+
+def test_the_countdown_names_the_keys(board, kbd_names_image, need_mtools, tmp_path):
+    with alone(kbd_names_image, board, shell_card(tmp_path)) as vm:
+        wait_ready(vm)
+        login(vm, "OPER")
+        start = len(vm.serial)
+        n = n_marks(vm, "countdown state=start")
+        send_line(vm, "SET HALT RESTART")
+        wait_marker(vm, "countdown state=start", n + 1)
+        rows = dump_until(vm, lambda r: r[-1].startswith("SYSTEM RESTARTS IN"))
+        assert rows[-1].endswith("RETURN: NOW  BACK OR CTRL-C: CANCEL"), rows[-1]
+        serial = vm.serial[start:]
+        assert re.search(r"SYSTEM RESTARTS IN [^\n]*ENTER: NOW  BACK OR CTRL-C: CANCEL",
+                         serial), serial
+        assert "RETURN: NOW" not in serial, serial
+        kbd(vm, "BACK")
+        assert wait_marker(vm, "countdown state=end", 1)["result"] == "cancel"
+
+
+def test_the_pager_and_show_terminal_name_the_keys(board, kbd_names_image, need_mtools,
+                                                   tmp_path):
+    with alone(kbd_names_image, board, shell_card(tmp_path)) as vm:
+        wait_ready(vm)
+        answer(vm, "page short")
+        wait_marker(vm, "page top=0", 1)
+        assert pager_status(rows_of(vm)) == "line 1 to 3 of 3" + KBD_HINTS
+        key(vm, "back")
+        wait_marker(vm, "page result=done", 1)
+        login(vm, "OPER")
+        c = send_line(vm, "SHOW TERMINAL")
+        wait_marker(vm, "sh run=done", c[0] + 1)
+        assert ("Serial echo on the PL011, keys from the keyboard, serial line and buttons"
+                in vm.serial[c[2]:]), vm.serial[c[2]:]

@@ -12,7 +12,6 @@
 #define ROW_RULE1   2u
 #define ROW_LIST    3u
 #define ROW_RULE2   28u
-#define ROW_FOOTER  29u
 
 static const char header_text[] = "UOS HOLOTAPE READER";
 static const char footer_tapes[] = "UP/DOWN move   ENTER open tape   BACK leave reader";
@@ -186,7 +185,7 @@ int hf_layout(const hf_reader_t *r, char lines[][HF_LINE_SIZE], uint32_t nlines)
         top = r->top_tape;
         sel = r->sel_tape;
         k_snprintf(lines[ROW_SUB], HF_LINE_SIZE, "Holotapes in SYS$HOLO: %u", (unsigned)n);
-        put(lines[ROW_FOOTER], footer_tapes);
+        put(lines[HF_ROW_FOOTER], footer_tapes);
         if (n == 0) {
             put(lines[ROW_LIST], empty_tapes);
         }
@@ -198,7 +197,7 @@ int hf_layout(const hf_reader_t *r, char lines[][HF_LINE_SIZE], uint32_t nlines)
         top = r->top_entry;
         sel = r->sel_entry;
         k_snprintf(lines[ROW_SUB], HF_LINE_SIZE, "Tape: %.63s", hf_title(&r->tape));
-        put(lines[ROW_FOOTER], footer_entries);
+        put(lines[HF_ROW_FOOTER], footer_entries);
         for (i = 0; i < HF_LIST_ROWS && top + i < n; i++) {
             k_snprintf(lines[ROW_LIST + i], HF_LINE_SIZE, "%c %02u  %.31s",
                        top + i == sel ? '>' : ' ', (unsigned)(top + i + 1),

@@ -21,6 +21,7 @@
 #include "uos.h"
 #include "uos_buttons.h"
 #include "uos_keyboard.h"
+#include "uos_keytext.h"
 
 static const char *param(const sh_job_t *j, unsigned i)
 {
@@ -663,6 +664,7 @@ static uos_screen_t cd_screen;
  * back: a line printed later lands where the shell's cursor was. */
 static void cd_paint(int blank)
 {
+    char text[96];
     char line[96];
     unsigned col, row, c;
     unsigned rows = console_rows();
@@ -673,7 +675,10 @@ static void cd_paint(int blank)
         return;
     }
     if (!blank) {
-        n = (size_t)sh_halt_line(cd.action, cd.shown, line, sizeof(line));
+        /* Fixed text with a number: name the keys of the screen. */
+        (void)sh_halt_line(cd.action, cd.shown, text, sizeof(text));
+        uos_key_hint(line, sizeof(line), text, uos_kbd_named());
+        n = k_strlen(line);
     }
     if (n > cols) {
         n = cols;
@@ -998,7 +1003,7 @@ static int show_terminal(sh_job_t *j)
     sh_out(j, line);
     k_snprintf(line, sizeof(line), "Scheme %s", id < 4u ? schemes[id] : "UNKNOWN");
     sh_out(j, line);
-    sh_out(j, "Serial echo on the PL011, keyboard from the serial line and the buttons");
+    sh_out(j, sh_term_keys_line(uos_kbd_named()));
     return sh_end(j, DCL_NORMAL, NULL, 0, 0);
 }
 

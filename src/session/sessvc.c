@@ -24,6 +24,7 @@
 #include <robco/klibc.h>
 
 #include "sessint.h"
+#include "uos_keytext.h"
 #include "uos_maint.h"
 #include "uos_service.h"
 #include "vfs.h"
@@ -410,6 +411,7 @@ static int sess_svc_init(void)
 {
     char row0[UOS_LINE_MAX + 1];
     char row1[UOS_LINE_MAX + 1];
+    char text[UOS_LINE_MAX + 1];
 
     sess.st = LG_S_OFF;
     sess.idx = -1;
@@ -422,7 +424,9 @@ static int sess_svc_init(void)
             uos_set_error("userdb");
         }
         (void)lg_db_notice(sess.db, sess.why, 0, row0, sizeof(row0));
-        (void)lg_db_notice(sess.db, sess.why, 1, row1, sizeof(row1));
+        (void)lg_db_notice(sess.db, sess.why, 1, text, sizeof(text));
+        /* Row 1 is fixed text; row 0 holds the reason word. */
+        uos_key_hint(row1, sizeof(row1), text, uos_kbd_named());
         uos_first_set_notice(row0, row1, lg_db_reboot_only(sess.db));
     }
     return uos_maint_register("sess", cmd_sess, "the session: sess state|logout");

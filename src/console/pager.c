@@ -53,7 +53,7 @@ static void pv_draw(uos_screen_t *s)
             con_put(1, 1 + i, line, (size_t)n, CONSOLE_ATTR_NORMAL, 0);
         }
     }
-    n = cv_pager_status(&pv.pg, st, sizeof(st));
+    n = cv_pager_status_for(&pv.pg, uos_kbd_named(), st, sizeof(st));
     if (n > 0) {
         con_put(0, rows - 1u, st, (size_t)n, CONSOLE_ATTR_INVERSE, 1);
     }
@@ -95,6 +95,10 @@ static int pv_event(uos_screen_t *s, const uos_event_t *ev)
         key = TUI_CHAR(ev->code);
     } else {
         return 0;
+    }
+    /* K and J of the matrix keyboard carry its arrows: alone they do nothing. */
+    if (cv_pager_skips(ev->type == UOS_EV_CHAR, ev->code, ev->source)) {
+        return 1;
     }
     /* Held keys page; leaving takes a fresh press. */
     if (key == INPUT_KEY_BACK && !uos_ev_fresh_key(ev)) {
