@@ -9,6 +9,7 @@
 
 static const char *const schemes[] = { "green", "amber", "blue", "white" };
 static const char *const diffs[] = { "novice", "advanced", "expert", "master" };
+static const char *const kbds[] = { "auto", "on", "off" };
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -221,6 +222,8 @@ static int on_key(const char *section, const char *key, const char *value, unsig
     } else if (same(section, "input")) {
         if (same(key, "buttons")) {
             set_bool(c, value, &s->buttons_enabled);
+        } else if (same(key, "keyboard")) {
+            set_choice(c, value, &s->keyboard, kbds, COUNT(kbds));
         } else {
             c->r->unknown++;
         }
@@ -261,6 +264,7 @@ void uos_settings_default(uos_settings_t *s)
     s->hwdog_enabled = 0;
     s->hwdog_timeout_ms = UOS_HWDOG_MS_DEF;
     s->buttons_enabled = 1;
+    s->keyboard = UOS_KBD_AUTO;
     s->sound_enabled = 0;
     s->fan_enabled = 0;
     s->volume = UOS_VOLUME_DEF;
@@ -299,4 +303,9 @@ const char *uos_scheme_name(int scheme)
 const char *uos_difficulty_name(int diff)
 {
     return (diff >= 0 && (unsigned)diff < COUNT(diffs)) ? diffs[diff] : "unknown";
+}
+
+const char *uos_kbd_setting_name(int setting)
+{
+    return (setting >= 0 && (unsigned)setting < COUNT(kbds)) ? kbds[setting] : "unknown";
 }
