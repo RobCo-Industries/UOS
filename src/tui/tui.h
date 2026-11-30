@@ -383,6 +383,8 @@ int pg_status(const pg_t *p, char *out, size_t size);
  * Keys: UP, DOWN a line; LEFT, F1 a page up; RIGHT, SELECT, F2 a page
  * down; F3 home; F4 end; BACK leaves (returns PG_EXIT). Characters: 'k'
  * 'j' lines, 'b' and space pages, 'g' 'G' home and end, 'q' leaves.
+ * Characters 1 and 5, Ctrl-A and Ctrl-E, go home and to the end: the
+ * matrix keyboard sends them for HOME and END.
  */
 int pg_key(pg_t *p, unsigned key);
 

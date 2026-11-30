@@ -81,6 +81,20 @@ unsigned cv_line_width(size_t prompt_len, unsigned cols);
 int cv_pager_status(const pg_t *p, char *out, size_t size);
 
 /*
+ * The same row with the hints for the matrix keyboard when `kbd` is not
+ * 0: "  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit". With `kbd` 0 it
+ * equals cv_pager_status().
+ */
+int cv_pager_status_for(const pg_t *p, int kbd, char *out, size_t size);
+
+/*
+ * 1 when the pager drops an event: the characters 'k' and 'j' from the
+ * matrix keyboard, where K and J carry the down and the left arrow.
+ * `is_char` is non-zero for a character event. 0 for every other event.
+ */
+int cv_pager_skips(int is_char, unsigned code, unsigned source);
+
+/*
  * Copies `len` bytes, each byte outside printable ASCII as '.', except
  * tab, LF and CR, which the pager reads as layout.
  */

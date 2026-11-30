@@ -244,6 +244,10 @@ int sh_halt_action(const char *param);
  * "SECOND" for 1. Cut to fit `size` and 79 characters. Returns the length. */
 int sh_halt_line(int action, unsigned secs, char *buf, size_t size);
 
+/* The input line of SHOW TERMINAL: the keys of the matrix keyboard named
+ * when `kbd` is not 0. */
+const char *sh_term_keys_line(int kbd);
+
 /* What a key does to the countdown. */
 #define SH_HKEY_NONE   0        /* used and dropped */
 #define SH_HKEY_SKIP   1        /* act now */

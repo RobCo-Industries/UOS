@@ -346,6 +346,27 @@ TEST(fresh_key)
     CHECK_EQ(uos_ev_fresh_key(NULL), 0);
 }
 
+TEST(fresh_event)
+{
+    uos_event_t e = { .type = UOS_EV_KEY, .code = INPUT_KEY_BACK, .value = INPUT_PRESS };
+
+    CHECK_EQ(uos_ev_fresh(&e), 1);
+    e.value = INPUT_REPEAT;
+    CHECK_EQ(uos_ev_fresh(&e), 0);
+    e.value = INPUT_RELEASE;
+    CHECK_EQ(uos_ev_fresh(&e), 0);
+    e.type = UOS_EV_CHAR;
+    e.code = 'a';
+    e.value = 0;
+    CHECK_EQ(uos_ev_fresh(&e), 1);
+    e.value = INPUT_REPEAT;
+    CHECK_EQ(uos_ev_fresh(&e), 0);
+    e.type = UOS_EV_TICK;
+    e.value = 1;
+    CHECK_EQ(uos_ev_fresh(&e), 0);
+    CHECK_EQ(uos_ev_fresh(NULL), 0);
+}
+
 /* ---- Delivery through a full event queue ---- */
 
 static uos_timerq_t *chain_tq;

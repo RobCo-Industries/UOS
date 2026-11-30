@@ -271,10 +271,12 @@ int pg_key(pg_t *p, unsigned key)
         pg_page_down(p);
         break;
     case INPUT_KEY_F3:
+    case TUI_CHAR(1):
     case TUI_CHAR('g'):
         pg_home(p);
         break;
     case INPUT_KEY_F4:
+    case TUI_CHAR(5):
     case TUI_CHAR('G'):
         pg_end(p);
         break;

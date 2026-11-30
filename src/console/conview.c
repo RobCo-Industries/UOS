@@ -6,6 +6,7 @@
 #include "lineedit.h"
 
 static const char HINTS[] = "  UP/DN line  LT/RT page  F3/F4 ends  BACK quit";
+static const char KBD_HINTS[] = "  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit";
 
 unsigned cv_input_row(unsigned want, unsigned first, unsigned count)
 {
@@ -71,6 +72,12 @@ unsigned cv_line_width(size_t prompt_len, unsigned cols)
 
 int cv_pager_status(const pg_t *p, char *out, size_t size)
 {
+    return cv_pager_status_for(p, 0, out, size);
+}
+
+int cv_pager_status_for(const pg_t *p, int kbd, char *out, size_t size)
+{
+    const char *hints = kbd ? KBD_HINTS : HINTS;
     char st[48];
     size_t n = 0;
     size_t i;
@@ -86,11 +93,16 @@ int cv_pager_status(const pg_t *p, char *out, size_t size)
     for (i = 0; st[i] != 0 && n < CV_STATUS_MAX; i++) {
         out[n++] = st[i];
     }
-    for (i = 0; HINTS[i] != 0 && n < CV_STATUS_MAX; i++) {
-        out[n++] = HINTS[i];
+    for (i = 0; hints[i] != 0 && n < CV_STATUS_MAX; i++) {
+        out[n++] = hints[i];
     }
     out[n] = 0;
     return (int)n;
+}
+
+int cv_pager_skips(int is_char, unsigned code, unsigned source)
+{
+    return is_char && (code == 'k' || code == 'j') && source == INPUT_SRC_KEYBOARD;
 }
 
 void cv_printable(char *dst, const char *src, size_t len)

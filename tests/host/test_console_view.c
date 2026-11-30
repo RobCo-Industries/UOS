@@ -180,6 +180,50 @@ TEST(cv_pager_status_text)
     CHECK(n <= 78);
 }
 
+TEST(cv_pager_status_for_the_keyboard)
+{
+    static uint32_t marks[PG_MARKS_FOR(70000)];
+    static char text[70000];
+    char out[CV_STATUS_BUF];
+    char plain[CV_STATUS_BUF];
+    pg_t p;
+    unsigned i;
+    int n;
+
+    CHECK_EQ(pg_init(&p, "", 0, 78, 28, marks, PG_MARKS_FOR(0)), PG_OK);
+    n = cv_pager_status_for(&p, 1, out, sizeof(out));
+    CHECK_STR(out, "line 0 to 0 of 0  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit");
+    CHECK_EQ(n, (int)strlen(out));
+    CHECK_EQ(cv_pager_status_for(&p, 1, out, sizeof(out) - 1), CV_ERR_ARG);
+    CHECK_EQ(cv_pager_status_for(NULL, 1, out, sizeof(out)), CV_ERR_ARG);
+    for (i = 0; i < sizeof(text); i++) {
+        text[i] = '\n';
+    }
+    CHECK_EQ(pg_init(&p, text, sizeof(text), 78, 28, marks, PG_MARKS_FOR(70000)), PG_OK);
+    pg_end(&p);
+    n = cv_pager_status_for(&p, 1, out, sizeof(out));
+    CHECK(n <= 78);
+    CHECK(n >= 9 && strcmp(out + n - 9, "BACK quit") == 0);
+    n = cv_pager_status_for(&p, 0, out, sizeof(out));
+    CHECK_EQ(cv_pager_status(&p, plain, sizeof(plain)), n);
+    CHECK_STR(out, plain);
+}
+
+TEST(cv_pager_skips_rules)
+{
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_KEYBOARD), 1);
+    CHECK_EQ(cv_pager_skips(1, 'j', INPUT_SRC_KEYBOARD), 1);
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_SERIAL), 0);
+    CHECK_EQ(cv_pager_skips(1, 'j', INPUT_SRC_SERIAL), 0);
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_SCRIPT), 0);
+    CHECK_EQ(cv_pager_skips(1, 'K', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 'J', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 'b', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, ' ', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 1, INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(0, INPUT_KEY_DOWN, INPUT_SRC_KEYBOARD), 0);
+}
+
 TEST(cv_printable_dots)
 {
     const char in[] = "a\tb\nc\r\x01\x1f\x7f\x80\xff~ ";

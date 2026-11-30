@@ -216,6 +216,14 @@ TEST(pg_keys)
     CHECK_EQ(p.top, 25);
     pg_key(&p, TUI_CHAR('g'));
     CHECK_EQ(p.top, 0);
+    pg_key(&p, TUI_CHAR(5));
+    CHECK_EQ(p.top, 25);
+    pg_key(&p, TUI_CHAR(1));
+    CHECK_EQ(p.top, 0);
+    pg_key(&p, TUI_CHAR('j'));
+    CHECK_EQ(p.top, 1);
+    pg_key(&p, TUI_CHAR('k'));
+    CHECK_EQ(p.top, 0);
     CHECK_EQ(pg_key(&p, TUI_CHAR('x')), PG_OK);
     CHECK_EQ(pg_key(&p, INPUT_KEY_BACK), PG_EXIT);
     CHECK_EQ(pg_key(&p, TUI_CHAR('q')), PG_EXIT);
