@@ -23,7 +23,21 @@ int cv_opens_osk(const input_event_t *ev, int osk_open)
     if (ev->source == INPUT_SRC_GPIO) {
         return 1;
     }
+    if (ev->source == INPUT_SRC_KEYBOARD) {
+        return 0;
+    }
     return ev->code == CV_OSK_KEY && ev->value == INPUT_PRESS;
+}
+
+int cv_closes_osk(const input_event_t *ev, int osk_open)
+{
+    if (ev == NULL || !osk_open || ev->source != INPUT_SRC_KEYBOARD) {
+        return 0;
+    }
+    if (ev->type == INPUT_EV_CHAR) {
+        return 1;
+    }
+    return ev->type == INPUT_EV_KEY && ev->value != INPUT_RELEASE;
 }
 
 int cv_alt_key(const input_event_t *ev, int alt, unsigned len, int osk_open)

@@ -14,7 +14,7 @@
 
 #include "tui.h"
 
-/* The key that opens the on-screen keyboard from a serial terminal. */
+/* The key that opens the on-screen keyboard, from any source but the matrix keyboard. */
 #define CV_OSK_KEY          INPUT_KEY_F4
 
 /* The status row of the pager: at most this many characters. */
@@ -37,9 +37,17 @@ unsigned cv_input_row(unsigned want, unsigned first, unsigned count);
 /*
  * Non-zero when `ev` opens the keyboard: the keyboard is closed and the
  * event is a KEY press or repeat from a GPIO button, or a press of
- * CV_OSK_KEY from any source.
+ * CV_OSK_KEY from any source but the matrix keyboard. A person at the
+ * matrix keyboard has no use for the on-screen one.
  */
 int cv_opens_osk(const input_event_t *ev, int osk_open);
+
+/*
+ * Non-zero when `ev` closes the open on-screen keyboard: it is open and
+ * the event is a character, or a key press or repeat, from the matrix
+ * keyboard. The event then goes to the line editor.
+ */
+int cv_closes_osk(const input_event_t *ev, int osk_open);
 
 /* The key that ends a read with CON_ALT when the caller asked for it. */
 #define CV_ALT_KEY          INPUT_KEY_F2

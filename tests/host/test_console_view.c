@@ -2,6 +2,7 @@
 
 #include "conview.h"
 #include "lineedit.h"
+#include "osk.h"
 
 static input_event_t mk(unsigned type, unsigned source, unsigned code, int value)
 {
@@ -97,6 +98,49 @@ TEST(cv_opens_osk_rules)
     CHECK(!cv_opens_osk(&e, 0));
     CHECK(!cv_opens_osk(NULL, 0));
     CHECK_EQ(CV_OSK_KEY, INPUT_KEY_F4);
+    /* The matrix keyboard opens nothing: F4 there is SHIFT with FN1. */
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_OSK_KEY, INPUT_PRESS);
+    CHECK(!cv_opens_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_DOWN, INPUT_PRESS);
+    CHECK(!cv_opens_osk(&e, 0));
+}
+
+TEST(cv_closes_osk_rules)
+{
+    input_event_t e;
+
+    e = mk(INPUT_EV_CHAR, INPUT_SRC_KEYBOARD, 'a', 0);
+    CHECK(cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_BACK, INPUT_REPEAT);
+    CHECK(cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_SELECT, INPUT_RELEASE);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_SERIAL, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_CHAR, INPUT_SRC_SERIAL, 'a', 0);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_SCRIPT, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_GPIO, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, OSK_SRC, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(NULL, 1));
+}
+
+TEST(cv_alt_key_from_the_keyboard)
+{
+    input_event_t e;
+
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_ALT_KEY, INPUT_PRESS);
+    CHECK(cv_alt_key(&e, 1, 0, 0));
+    CHECK(!cv_alt_key(&e, 1, 0, 1));        /* the on-screen keyboard is open */
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_ALT_BUTTON, INPUT_PRESS);
+    CHECK(!cv_alt_key(&e, 1, 0, 0));        /* BACK and ESC of the keyboard */
 }
 
 TEST(cv_line_width_limits)

@@ -186,6 +186,55 @@ TEST(le_every_edit_key)
     CHECK_EQ(le_state(&e), LE_ACCEPT);
 }
 
+/* An event as the matrix keyboard sends it. */
+static int kb(le_t *e, unsigned type, unsigned code, int value, le_redraw_t *rd)
+{
+    input_event_t in;
+
+    memset(&in, 0, sizeof(in));
+    in.type = (uint8_t)type;
+    in.source = INPUT_SRC_KEYBOARD;
+    in.code = (uint16_t)code;
+    in.value = value;
+    return le_event(e, &in, rd);
+}
+
+TEST(keyboard_events_edit_the_line)
+{
+    le_t e;
+    le_redraw_t rd;
+
+    le_hist_init(&hist);
+    start(&e, 30, 0, 40);
+    type(&e, "bcd");
+    /* HOME and CTRL-A send character 1, END and CTRL-E character 5. */
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 1, 0, NULL), LE_EDITING);
+    CHECK_EQ(le_cursor_col(&e), 0u);
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 'a', 0, NULL), LE_EDITING);
+    CHECK_STR(buf, "abcd");
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 5, 0, NULL), LE_EDITING);
+    CHECK_EQ(le_cursor_col(&e), 4u);
+    /* A held character key repeats. */
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 'e', INPUT_REPEAT, NULL), LE_EDITING);
+    CHECK_STR(buf, "abcde");
+    /* CTRL-D, then FN3 pressed and held, erase under the cursor. */
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 1, 0, NULL), LE_EDITING);
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 4, 0, NULL), LE_EDITING);
+    CHECK_STR(buf, "bcde");
+    CHECK_EQ(kb(&e, INPUT_EV_KEY, INPUT_KEY_F3, INPUT_PRESS, NULL), LE_EDITING);
+    CHECK_STR(buf, "cde");
+    CHECK_EQ(kb(&e, INPUT_EV_KEY, INPUT_KEY_F3, INPUT_REPEAT, NULL), LE_EDITING);
+    CHECK_STR(buf, "de");
+    /* TAB and SHIFT with FN1 change nothing. */
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 9, 0, &rd), LE_EDITING);
+    CHECK_EQ(rd.what, LE_RD_NONE);
+    CHECK_EQ(kb(&e, INPUT_EV_KEY, INPUT_KEY_F4, INPUT_PRESS, &rd), LE_EDITING);
+    CHECK_EQ(rd.what, LE_RD_NONE);
+    CHECK_STR(buf, "de");
+    /* STOP and CTRL-C send character 3. */
+    CHECK_EQ(kb(&e, INPUT_EV_CHAR, 3, 0, NULL), LE_CANCEL);
+}
+
 TEST(le_cancel)
 {
     le_t e;
