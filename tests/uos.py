@@ -36,7 +36,7 @@ SERVICE_COMMANDS = {"uptime": ["uptime"], "vfs": ["fs"], "console": ["readline",
                     "holo": ["holo"], "hack": ["hack"], "menu": ["menu"], "sound": [],
                     "levels": ["level"]}
 BOOT_ORDER = ["boot", "handoff", "maint", "board", "mbox", "mmu", "screen", "tick", "heap",
-              "input", "selfcheck", "mount", "config", "buttons", "rtc", "keyboard",
+              "input", "selfcheck", "mount", "config", "buttons", "knobs", "rtc", "keyboard",
               "sound"] + \
              ["service"] * len(SERVICES) + ["ready"]
 

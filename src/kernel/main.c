@@ -4,7 +4,7 @@
  *
  * Bring-up runs in a fixed order with one marker per step, see
  * docs/ARCHITECTURE.md: boot, handoff, maint, board, mbox, mmu, screen,
- * tick, heap, input, selfcheck, mount, config, buttons, rtc, keyboard,
+ * tick, heap, input, selfcheck, mount, config, buttons, knobs, rtc, keyboard,
  * one service line per service, then the first screen and ready.
  */
 
@@ -38,6 +38,7 @@
 #include "uos.h"
 #include "uos_buttons.h"
 #include "uos_keyboard.h"
+#include "uos_knobs.h"
 #include "uos_service.h"
 
 #define SCREEN_W 640
@@ -209,7 +210,7 @@ static void mount_card(void)
 /*
  * The full config marker, the longest one. Its worst case: the format's own
  * text, which counts each conversion as two characters, plus every field at
- * its widest. 17 numbers at 11 characters, the name and the hack user at
+ * its widest. 18 numbers at 11 characters, the name and the hack user at
  * their limits, and 24 for result, scheme, difficulty and keyboard. A new field must
  * fit too, or the build fails here.
  */
@@ -217,8 +218,8 @@ static void mount_card(void)
     "config result=%s line=%u keys=%u bad=%u clamped=%u unknown=%u name=%s "        \
     "scheme=%s retries=%u login_lockout=%u hack=%d user=%s attempts=%u "            \
     "difficulty=%s hack_lockout=%u console=%u brightness=%u buttons=%d keyboard=%s "    \
-    "sound=%d fan=%d volume=%u trace=%d"
-#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 17 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 24)
+    "knobs=%d sound=%d fan=%d volume=%u trace=%d"
+#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 18 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 24)
 _Static_assert(CONFIG_MARK_WORST < UOS_MARK_MAX, "the config marker can be cut");
 /* Room for the next fields. */
 _Static_assert(CONFIG_MARK_WORST + 64 <= UOS_MARK_MAX, "the config marker leaves less than 64 bytes");
@@ -237,24 +238,24 @@ static void read_config(void)
 
     uos_settings_default(&settings);
     if (uos.card != UOS_CARD_OK) {
-        UOS_MARK("config result=skipped name=%s brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+        UOS_MARK("config result=skipped name=%s brightness=%u buttons=%d keyboard=%s knobs=%d " AUDIO_FIELDS, name_word(),
                  settings.brightness, settings.buttons_enabled,
-                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
+                 uos_kbd_setting_name(settings.keyboard), settings.knobs_enabled, AUDIO_ARGS);
         return;
     }
     rc = fs_read_file(UOS_CFG_PATH, cfg_text, sizeof(cfg_text), &len);
     if (rc == FS_ERR_NOENT) {
-        UOS_MARK("config result=missing name=%s brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+        UOS_MARK("config result=missing name=%s brightness=%u buttons=%d keyboard=%s knobs=%d " AUDIO_FIELDS, name_word(),
                  settings.brightness, settings.buttons_enabled,
-                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
+                 uos_kbd_setting_name(settings.keyboard), settings.knobs_enabled, AUDIO_ARGS);
         return;
     }
     if (rc != 0) {
         uos.cfg_bad = 1;
         uos_set_error("config");
-        UOS_MARK("config result=bad why=read rc=%d brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, rc,
+        UOS_MARK("config result=bad why=read rc=%d brightness=%u buttons=%d keyboard=%s knobs=%d " AUDIO_FIELDS, rc,
                  settings.brightness, settings.buttons_enabled,
-                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
+                 uos_kbd_setting_name(settings.keyboard), settings.knobs_enabled, AUDIO_ARGS);
         return;
     }
     rc = uos_settings_parse(cfg_text, len, &settings, &r);
@@ -275,7 +276,7 @@ static void read_config(void)
              settings.hack_user, settings.hack_attempts,
              uos_difficulty_name(settings.hack_difficulty), settings.hack_lockout_s,
              uos.fb_ok ? console_scheme() : 0u, settings.brightness, settings.buttons_enabled,
-             uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
+             uos_kbd_setting_name(settings.keyboard), settings.knobs_enabled, AUDIO_ARGS);
 }
 
 /* The MMU with the library's identity map, and the caches. Before the
@@ -291,16 +292,20 @@ static void init_mmu(void)
 }
 
 /*
- * The six panel buttons, unless UOS.CFG switches them off. The library's
+ * The six panel buttons, unless UOS.CFG switches them off, and the two
+ * knobs, when UOS.CFG switches them on. The buttons come first, then the
+ * volume knob and the brightness knob as dials 0 and 1. The library's
  * stuck-line guard samples for 10 ticks; the boot sleeps in wfi until it
  * ends, 30 ticks at most. Repeat is set before the guard, so a press the
  * guard reports at its end repeats, and is turned off again unless active.
+ * One step, two markers: buttons, then knobs.
  */
 static void start_buttons(void)
 {
     const char *repeat = "none";
     char rbuf[12];
     int setting = settings.buttons_enabled;
+    int knobs = settings.knobs_enabled;
     int rc = 0, rrc = 0, status = INPUT_GPIO_OFF;
     uint32_t t0 = uos_ticks(), waited = 0;
     size_t i;
@@ -311,6 +316,14 @@ static void start_buttons(void)
         for (i = 0; i < UOS_BUTTONS_COUNT && rc == 0; i++) {
             rc = input_gpio_add_button(uos_buttons[i].pin, uos_buttons[i].code, 0, GPIO_PULL_UP);
         }
+    }
+    if (knobs) {
+        for (i = 0; i < UOS_KNOBS && rc == 0; i++) {
+            rc = input_gpio_add_dial(uos_knob_pins[i].pin_a, uos_knob_pins[i].pin_b,
+                                     INPUT_GPIO_NO_PIN, UOS_KNOB_PER_DETENT);
+        }
+    }
+    if (setting || knobs) {
         if (rc == 0) {
             rc = input_gpio_start(UOS_TICK_HZ, UOS_BUTTONS_DEBOUNCE_MS);
         }
@@ -334,6 +347,12 @@ static void start_buttons(void)
     }
     UOS_MARK("buttons result=%s rc=%d setting=%d repeat=%s ticks=%u",
              uos_buttons_result_name(uos.buttons), rc, setting, repeat, (unsigned)waited);
+    uos.knobs = uos_knobs_result(knobs, rc);
+    if (uos.knobs == UOS_KNOBS_R_ERROR) {
+        uos_set_error("knobs");
+    }
+    UOS_MARK("knobs result=%s rc=%d setting=%d gpio=%s", uos_knobs_result_name(uos.knobs), rc,
+             knobs, input_gpio_status_name(input_gpio_status()));
 }
 
 static void init_rtc(void)

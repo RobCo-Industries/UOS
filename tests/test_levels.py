@@ -60,6 +60,7 @@ def test_the_default_changes_no_pixel(board, uos_image, need_mtools, tmp_path):
         assert one(vm, "config")["brightness"] == "100"
         lv = one(vm, "levels")
         assert (lv["volume"], lv["brightness"]) == ("80", "100"), lv
+        assert (lv["knobs"], lv["store"]) == ("0", "off"), lv
         evs = [m["ev"] for m in vm.markers() if m.get("stage") == "uos"]
         assert evs.index("levels") > evs.index("sound"), evs
         assert level(vm) == {"volume": "80", "brightness": "100"}
