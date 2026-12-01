@@ -1,6 +1,6 @@
 # UOS quick reference
 
-On a serial keyboard, Enter is SELECT. Backspace, Delete and a lone Esc are BACK.
+On the terminal's keyboard, `RETURN` is SELECT, `BACK` and `ESC` are BACK, the arrows are `ALT` with `I`, `J`, `K`, `L`, and `SHIFT` with `FN1` is F4. On a serial keyboard, Enter is SELECT. Backspace, Delete and a lone Esc are BACK.
 
 ## Commands
 
@@ -27,9 +27,26 @@ A verb, keyword or qualifier may be cut to any prefix that names only it. The ta
 
 `AUTHORIZE` keywords: `ADD` (`A`), `LIST` (`L`), `MODIFY` (`M`), `REMOVE` (`R`). Its qualifiers: `/DISABLED` (`/D`), `/HACKABLE` (`/HA`), `/HOME` (`/HO`), `/PASSWORD` (`/PA`), `/PRIVS` (`/PR`).
 
-A qualifier marked "neg" in [COMMANDS](COMMANDS.md) also takes `/NO`, such as `/NOLOG`. A line that ends with `-` goes on at `_$`. Ctrl-C stops the running command with `%UOS-I-CANCEL, operation cancelled`.
+A qualifier marked "neg" in [COMMANDS](COMMANDS.md) also takes `/NO`, such as `/NOLOG`. A line that ends with `-` goes on at `_$`. `STOP` or Ctrl-C stops the running command with `%UOS-I-CANCEL, operation cancelled`.
 
 ## Keys
+
+### The terminal's keyboard
+
+Detail: [USER_MANUAL](USER_MANUAL.md#the-keyboard).
+
+| Key | Does |
+|---|---|
+| Letters, digits, signs, the space bar | Type. `SHIFT` gives the capital or the upper sign. `LOCK` gives capitals until pressed again. |
+| `RETURN` | SELECT: sends the line, chooses, opens, tries a word |
+| `BACK`, `ESC` | BACK: erase before the cursor, go back, leave |
+| `ALT` with `I`, `J`, `K`, `L` | UP, LEFT, DOWN, RIGHT |
+| `HOME`, `END` | Start and end of the line. In the pager, top and end. |
+| `FN1`, `FN2`, `FN3` | F1, F2, F3 |
+| `SHIFT` with `FN1` | F4, but it never opens the on-screen keyboard |
+| `STOP`, `CTRL` with `C` | Ctrl-C |
+| `CTRL` with a letter | Its control key, as on a serial keyboard |
+| `TAB` | Nothing |
 
 ### Line editor
 
@@ -37,18 +54,18 @@ At `$`, `USERNAME:`, `PASSWORD:` and every question. Detail: [USER_MANUAL](USER_
 
 | Key | Does |
 |---|---|
-| Enter | Sends the line |
+| `RETURN`, Enter | Sends the line |
 | LEFT, RIGHT, Ctrl-B, Ctrl-F | Move the cursor |
-| F1, Ctrl-A | Start of the line |
-| F2, Ctrl-E | End of the line |
-| BACK | Erases the character before the cursor |
-| F3, Ctrl-D | Erases the character under the cursor |
+| `HOME`, `FN1`, F1, Ctrl-A | Start of the line |
+| `END`, `FN2`, F2, Ctrl-E | End of the line |
+| BACK, `ESC` | Erases the character before the cursor |
+| `FN3`, F3, Ctrl-D | Erases the character under the cursor |
 | Ctrl-K | Erases to the end of the line |
 | Ctrl-O | Switches insert and overwrite |
 | UP, DOWN, Ctrl-P, Ctrl-N | Earlier and later lines, at `$` and `_$` only |
-| Ctrl-C | Clears the line, or stops the command |
-| F4 | Opens the on-screen keyboard |
-| F2 on an empty `USERNAME:` | Starts the password game |
+| `STOP`, Ctrl-C | Clears the line, or stops the command |
+| F4 on a serial keyboard | Opens the on-screen keyboard. `SHIFT` with `FN1` opens nothing. |
+| `FN2` or F2 on an empty `USERNAME:` | Starts the password game |
 | BACK button on an empty `USERNAME:`, keyboard closed | Starts the password game |
 | Any other panel button | Opens the on-screen keyboard |
 
@@ -64,6 +81,7 @@ Detail: [USER_MANUAL](USER_MANUAL.md#buttons-and-the-on-screen-keyboard).
 | BKSP, LEFT, RIGHT keys | Erase, move in the line |
 | ENTER key | Sends the line and closes |
 | CLOSE key, BACK | Closes and keeps the line |
+| A key of the terminal's keyboard that sends something | Closes, keeps the line, then does its own job. `SHIFT`, `CTRL`, `ALT` and `LOCK` alone send nothing and close nothing |
 
 ### Menu
 
@@ -73,8 +91,8 @@ Detail: [USER_MANUAL](USER_MANUAL.md#the-terminal-menu).
 |---|---|
 | UP, DOWN | Move the highlight |
 | 1 to 9 | Go to that entry |
-| Enter, SELECT | Choose the entry |
-| BACK, LEFT | Up one menu. At the top: `Log out?` |
+| `RETURN`, Enter, SELECT | Choose the entry |
+| BACK, `ESC`, LEFT | Up one menu. At the top: `Log out?` |
 
 ### Halt countdown
 
@@ -82,8 +100,8 @@ Detail: [USER_MANUAL](USER_MANUAL.md#the-terminal-menu).
 
 | Key | Does |
 |---|---|
-| Enter, SELECT | Act now |
-| BACK, Ctrl-C | Cancel |
+| `RETURN`, Enter, SELECT | Act now |
+| BACK, `ESC`, `STOP`, Ctrl-C | Cancel |
 
 ### Pager
 
@@ -91,12 +109,14 @@ Detail: [USER_MANUAL](USER_MANUAL.md#the-terminal-menu).
 
 | Key | Does |
 |---|---|
-| UP, DOWN, `k`, `j` | One line |
-| LEFT, F1, `b` | Page up |
-| RIGHT, SELECT, F2, Space | Page down |
-| F3, `g` | Top |
-| F4, `G` | End |
-| BACK, `q` | Leave |
+| UP, DOWN | One line |
+| `k`, `j` on a serial keyboard only | One line |
+| LEFT, `FN1`, F1, `b` | Page up |
+| RIGHT, `RETURN`, SELECT, `FN2`, F2, Space | Page down |
+| `HOME`, `FN3`, F3, `g` | Top |
+| `END`, `SHIFT` with `FN1`, F4, `G` | End |
+| BACK, `ESC`, `q` | Leave |
+| `STOP`, Ctrl-C | Leave and stop the command |
 
 ### Holotape reader
 
@@ -105,8 +125,8 @@ Detail: [USER_MANUAL](USER_MANUAL.md#reading-holotapes).
 | Key | Does |
 |---|---|
 | UP, DOWN | Move the `>` mark |
-| SELECT, RIGHT | Open the tape or the entry |
-| BACK, LEFT | Back one step. On the tape list: leave. |
+| `RETURN`, SELECT, RIGHT | Open the tape or the entry |
+| BACK, `ESC`, LEFT | Back one step. On the tape list: leave. |
 
 ### Password game
 
@@ -115,8 +135,8 @@ Detail: [USER_MANUAL](USER_MANUAL.md#the-password-game).
 | Key | Does |
 |---|---|
 | Arrows | Move the highlight |
-| SELECT | Try the word, or use the bracket pair |
-| BACK | Leave. Nothing is counted. |
+| `RETURN`, SELECT | Try the word, or use the bracket pair |
+| BACK, `ESC` | Leave. Nothing is counted. |
 
 ## Paths
 

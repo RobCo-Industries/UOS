@@ -181,6 +181,8 @@ Footer hints:
 | action out | `Please wait` |
 | logged out | `Logged out`, or `Closed` |
 
+With the matrix keyboard active, `menu_draw()` shows each fixed row in its keyboard form through `uos_key_hint()`: `UP/DOWN` becomes `ALT+I/K` and `ENTER` becomes `RETURN`. The top-level hint reads `ALT+I/K: move  1-9: pick  RETURN: choose  BACK: log out`, and the question reads `Log out? RETURN: yes  BACK: no`. Only the footer row and the question's message row go through it. Titles, labels, header lines and messages come from data and keep their text.
+
 ## The pager
 
 `pg_init()` takes a text buffer the caller keeps alive, a width from 8 to 80 and a height from 1 to 30.
@@ -210,11 +212,13 @@ Pager keys:
 | DOWN, `j` | One line down |
 | LEFT, F1, `b` | One page up |
 | RIGHT, SELECT, F2, space | One page down |
-| F3, `g` | First page |
-| F4, `G` | Last page |
+| F3, `g`, character 1 | First page |
+| F4, `G`, character 5 | Last page |
 | BACK, `q` | Leave |
 
-The pager screen in `src/console/pager.c` leaves only on a pressed BACK. A held BACK does not run on into the screen below. Every other held key keeps moving.
+The matrix keyboard sends character 1 for HOME and character 5 for END, so those keys jump too. So do Ctrl-A and Ctrl-E from a serial terminal.
+
+The pager screen in `src/console/pager.c` leaves only on a pressed BACK. A held BACK does not run on into the screen below. Every other held key keeps moving. It drops `k` and `j` from the matrix keyboard, where K and J carry the down and the left arrow: `cv_pager_skips()` decides. With that keyboard active its status row ends in `  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit` in place of `  UP/DN line  LT/RT page  F3/F4 ends  BACK quit`.
 
 Errors: `PG_E_ARG` (-1), `PG_E_SPACE` (-2), `PG_E_RANGE` (-3, no such line).
 

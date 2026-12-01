@@ -13,7 +13,7 @@
 /* Event types. */
 #define UOS_EV_NONE     0
 #define UOS_EV_KEY      1   /* code: INPUT_KEY_*, value: INPUT_PRESS or INPUT_REPEAT */
-#define UOS_EV_CHAR     2   /* code: the character */
+#define UOS_EV_CHAR     2   /* code: the character, value: INPUT_REPEAT for a repeat of a held key */
 #define UOS_EV_TICK     3   /* value: ticks since the previous TICK event, at least 1 */
 #define UOS_EV_TIMER    4   /* timer: the id that expired, arg: its argument */
 #define UOS_EV_CALL     5   /* fn(arg) runs in the loop, not passed to screens */
@@ -61,5 +61,12 @@ const char *uos_ev_name(unsigned type);
  * Returns 1 for a KEY event with value INPUT_PRESS, else 0, NULL too.
  */
 int uos_ev_fresh_key(const uos_event_t *ev);
+
+/*
+ * 1 for a KEY event with value INPUT_PRESS, and for a CHAR event that is
+ * not a repeat. A held character key repeats: its repeats have the value
+ * INPUT_REPEAT. 0 for everything else, NULL too.
+ */
+int uos_ev_fresh(const uos_event_t *ev);
 
 #endif

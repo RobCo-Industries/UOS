@@ -193,7 +193,11 @@ static int rl_event(uos_screen_t *s, const uos_event_t *ev)
         (void)con_osk_open();
         return 1;
     }
-    if (was_open) {
+    if (cv_closes_osk(&in, was_open)) {
+        /* A person at the matrix keyboard types there: the on-screen one goes. */
+        osk_close(&rl.osk);
+        r = feed(&in);
+    } else if (was_open) {
         if (osk_handle(&rl.osk, &in) == OSK_IGNORED) {
             r = feed(&in);
         }

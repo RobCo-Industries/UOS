@@ -43,6 +43,7 @@
 #include "sess.h"
 #include "sh.h"
 #include "uos.h"
+#include "uos_keytext.h"
 #include "uos_maint.h"
 #include "uos_service.h"
 #include "uos_text.h"
@@ -109,6 +110,7 @@ static void put_row(unsigned row, const char *text, unsigned attr)
 static void hack_draw(uos_screen_t *s)
 {
     char line[HG_LINE_SIZE];
+    char keys[HG_LINE_SIZE];
     unsigned i, start = 0, len = 0, row, col;
 
     (void)s;
@@ -144,8 +146,10 @@ static void hack_draw(uos_screen_t *s)
         }
     }
     put_row(HG_ROW_MSG, hg.msg, CONSOLE_ATTR_BRIGHT);
+    /* The keys row is fixed text. */
     (void)hg_keys_line(line, sizeof(line));
-    put_row(HG_ROW_KEYS, line, CONSOLE_ATTR_DIM);
+    uos_key_hint(keys, sizeof(keys), line, uos_kbd_named());
+    put_row(HG_ROW_KEYS, keys, CONSOLE_ATTR_DIM);
     con_status_redraw();
 }
 

@@ -2,6 +2,7 @@
 
 #include "conview.h"
 #include "lineedit.h"
+#include "osk.h"
 
 static input_event_t mk(unsigned type, unsigned source, unsigned code, int value)
 {
@@ -97,6 +98,49 @@ TEST(cv_opens_osk_rules)
     CHECK(!cv_opens_osk(&e, 0));
     CHECK(!cv_opens_osk(NULL, 0));
     CHECK_EQ(CV_OSK_KEY, INPUT_KEY_F4);
+    /* The matrix keyboard opens nothing: F4 there is SHIFT with FN1. */
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_OSK_KEY, INPUT_PRESS);
+    CHECK(!cv_opens_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_DOWN, INPUT_PRESS);
+    CHECK(!cv_opens_osk(&e, 0));
+}
+
+TEST(cv_closes_osk_rules)
+{
+    input_event_t e;
+
+    e = mk(INPUT_EV_CHAR, INPUT_SRC_KEYBOARD, 'a', 0);
+    CHECK(cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(&e, 0));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_BACK, INPUT_REPEAT);
+    CHECK(cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, INPUT_KEY_SELECT, INPUT_RELEASE);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_SERIAL, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_CHAR, INPUT_SRC_SERIAL, 'a', 0);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_SCRIPT, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, INPUT_SRC_GPIO, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    e = mk(INPUT_EV_KEY, OSK_SRC, INPUT_KEY_SELECT, INPUT_PRESS);
+    CHECK(!cv_closes_osk(&e, 1));
+    CHECK(!cv_closes_osk(NULL, 1));
+}
+
+TEST(cv_alt_key_from_the_keyboard)
+{
+    input_event_t e;
+
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_ALT_KEY, INPUT_PRESS);
+    CHECK(cv_alt_key(&e, 1, 0, 0));
+    CHECK(!cv_alt_key(&e, 1, 0, 1));        /* the on-screen keyboard is open */
+    e = mk(INPUT_EV_KEY, INPUT_SRC_KEYBOARD, CV_ALT_BUTTON, INPUT_PRESS);
+    CHECK(!cv_alt_key(&e, 1, 0, 0));        /* BACK and ESC of the keyboard */
 }
 
 TEST(cv_line_width_limits)
@@ -134,6 +178,50 @@ TEST(cv_pager_status_text)
     n = cv_pager_status(&p, out, sizeof(out));
     CHECK_STR(out, "line 69973 to 70000 of 70000  UP/DN line  LT/RT page  F3/F4 ends  BACK quit");
     CHECK(n <= 78);
+}
+
+TEST(cv_pager_status_for_the_keyboard)
+{
+    static uint32_t marks[PG_MARKS_FOR(70000)];
+    static char text[70000];
+    char out[CV_STATUS_BUF];
+    char plain[CV_STATUS_BUF];
+    pg_t p;
+    unsigned i;
+    int n;
+
+    CHECK_EQ(pg_init(&p, "", 0, 78, 28, marks, PG_MARKS_FOR(0)), PG_OK);
+    n = cv_pager_status_for(&p, 1, out, sizeof(out));
+    CHECK_STR(out, "line 0 to 0 of 0  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit");
+    CHECK_EQ(n, (int)strlen(out));
+    CHECK_EQ(cv_pager_status_for(&p, 1, out, sizeof(out) - 1), CV_ERR_ARG);
+    CHECK_EQ(cv_pager_status_for(NULL, 1, out, sizeof(out)), CV_ERR_ARG);
+    for (i = 0; i < sizeof(text); i++) {
+        text[i] = '\n';
+    }
+    CHECK_EQ(pg_init(&p, text, sizeof(text), 78, 28, marks, PG_MARKS_FOR(70000)), PG_OK);
+    pg_end(&p);
+    n = cv_pager_status_for(&p, 1, out, sizeof(out));
+    CHECK(n <= 78);
+    CHECK(n >= 9 && strcmp(out + n - 9, "BACK quit") == 0);
+    n = cv_pager_status_for(&p, 0, out, sizeof(out));
+    CHECK_EQ(cv_pager_status(&p, plain, sizeof(plain)), n);
+    CHECK_STR(out, plain);
+}
+
+TEST(cv_pager_skips_rules)
+{
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_KEYBOARD), 1);
+    CHECK_EQ(cv_pager_skips(1, 'j', INPUT_SRC_KEYBOARD), 1);
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_SERIAL), 0);
+    CHECK_EQ(cv_pager_skips(1, 'j', INPUT_SRC_SERIAL), 0);
+    CHECK_EQ(cv_pager_skips(1, 'k', INPUT_SRC_SCRIPT), 0);
+    CHECK_EQ(cv_pager_skips(1, 'K', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 'J', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 'b', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, ' ', INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(1, 1, INPUT_SRC_KEYBOARD), 0);
+    CHECK_EQ(cv_pager_skips(0, INPUT_KEY_DOWN, INPUT_SRC_KEYBOARD), 0);
 }
 
 TEST(cv_printable_dots)

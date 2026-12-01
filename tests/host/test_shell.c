@@ -588,3 +588,13 @@ TEST(maint_note_is_one_printable_line)
     CHECK_STR(small, "UOS \r\n");
     CHECK_EQ(sh_maint_note("OPER", small, 6), -1);
 }
+
+TEST(term_keys_line)
+{
+    CHECK_STR(sh_term_keys_line(0),
+              "Serial echo on the PL011, keyboard from the serial line and the buttons");
+    CHECK_STR(sh_term_keys_line(1),
+              "Serial echo on the PL011, keys from the keyboard, serial line and buttons");
+    CHECK(strlen(sh_term_keys_line(0)) <= 79);
+    CHECK(strlen(sh_term_keys_line(1)) <= 79);
+}

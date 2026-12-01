@@ -398,6 +398,7 @@ A bad entry inside a good file is skipped and the rest of the menu works. To giv
 | `watchdog` | `enabled` | off | The hardware watchdog. Keep it off in QEMU. |
 | `watchdog` | `timeout_ms` | 8000 | 1000 to 15000 |
 | `input` | `buttons` | on | The six panel buttons on GPIO 5, 6, 17, 22, 26 and 27 |
+| `input` | `keyboard` | auto | The matrix keyboard: `auto`, `on` or `off` |
 | `audio` | `sound` | off | Turns the sound on. Each key the line editor takes clicks. |
 | `audio` | `fan` | off | A quiet fan loop under the other sounds. Needs `sound = on`. Under volume 50 the loop turns to grit, so keep the volume at 50 or more with the fan on. |
 | `audio` | `volume` | 80 | 0 to 100 |
@@ -406,6 +407,8 @@ A bad entry inside a good file is skipped and the rest of the menu works. To giv
 A bad value keeps the default. A number out of range is brought to the nearest limit. A line that does not parse stops the reader, and the keys before it apply. In each of these cases, and for an unknown key, the first screen and the login screen show `SETTINGS: SOME VALUES IGNORED`. The serial line's `config` marker counts each kind. An old card that still has `mode = shell` counts one unknown key: delete the line. A missing file uses every default.
 
 The buttons are active low: wire each one between its pin and ground. UOS turns on the pull-ups. At boot it waits up to 30 ticks for the stuck-line check. When every line reads pressed for the whole check, as on a terminal with no button panel, UOS turns the buttons off until the next boot and the serial console still works. `SHOW SYSTEM` gives the result on its `Buttons` line.
+
+The matrix keyboard sits on the I2C bus. With `keyboard = auto`, UOS looks for it at boot and goes on without it. With `on`, a keyboard that does not answer is an error: the terminal's last error becomes `keyboard`, and the boot still goes on. Use `on` for a terminal whose only way in is the keyboard. With `off`, UOS starts nothing and sends nothing to the keyboard. `SHOW SYSTEM` gives the result on its `Keyboard` line.
 
 ## Maintenance
 
@@ -445,9 +448,9 @@ At boot and at the login:
 | `CARD: NO /UOS FOLDER. SYSTEM FILES ARE MISSING.` | A card without `/UOS` | Copy the `card/` tree onto it |
 | `%UOS-W-BADMENU, TERMINAL.CFG <text>: command line opened` | A user with `SYSTEM` or `SECURITY` has a menu file UOS refused | Fix or delete the file, see [Testing a menu](#testing-a-menu) |
 | `SETTINGS: SOME VALUES IGNORED` | `UOS.CFG` has a bad, unknown or out-of-range value, or a bad line | Fix the file. The serial line's `config` marker counts each kind. The login screen keeps the line in its header. |
-| `USER DATABASE MISSING. NO ONE CAN LOG IN.` | No `/UOS/SYSUAF.DAT` | Copy the file back, press F4 |
-| `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.` | The file does not load. `<WHY>` names the check, such as `CRC` | Copy a good file back, press F4 |
-| `LOGIN IS NOT AVAILABLE WITHOUT A UOS CARD.` | No card | Insert the card, press F4 |
+| `USER DATABASE MISSING. NO ONE CAN LOG IN.` | No `/UOS/SYSUAF.DAT` | Copy the file back, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
+| `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.` | The file does not load. `<WHY>` names the check, such as `CRC` | Copy a good file back, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
+| `LOGIN IS NOT AVAILABLE WITHOUT A UOS CARD.` | No card | Insert the card, press `SHIFT` and `FN1`, or F4 on a serial keyboard |
 | `LOGIN IS NOT AVAILABLE: NO /UOS FOLDER.` | A card without `/UOS` | As above |
 | `TERMINAL LOCKED: TOO MANY FAILED LOGINS.` | Too many failed logins | Wait, or restart |
 | `TERMINAL LOCKED: PASSWORD RECOVERY FAILED.` | A lost password game | Wait, or restart |

@@ -11,3 +11,5 @@ Commands:
 Keys at the prompt: Enter runs the line, Ctrl-C clears it, UP and DOWN
 recall earlier lines. A line that ends with - goes on to the next line.
 Ctrl-C also stops a long command, such as a COPY.
+On the terminal's keyboard, Enter is RETURN and Ctrl-C is STOP. The
+arrows are ALT with I, J, K and L.

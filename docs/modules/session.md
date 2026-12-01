@@ -221,7 +221,7 @@ At start it reads `[login]` and `/UOS/SYSUAF.DAT` with `vfs_sys_read_all()`, at 
 | `missing` | No `SYSUAF.DAT` | `USER DATABASE MISSING. NO ONE CAN LOG IN.` |
 | `damaged` | A read error or a failed `uaf_load()` | `USER DATABASE DAMAGED (<WHY>). NO ONE CAN LOG IN.`, and `state` shows `error=userdb` |
 
-In every state but `ok` the first screen stays, with a second row that says what to do, and F4 restarts the terminal. No login runs. The diagnostic keys of the first screen still work; they change nothing.
+In every state but `ok` the first screen stays, with a second row that says what to do, and F4 restarts the terminal. With the matrix keyboard active that row names SHIFT AND FN1 in place of F4, such as `INSERT A UOS CARD, THEN PRESS SHIFT AND FN1 TO RESTART.` No login runs. The diagnostic keys of the first screen still work; they change nothing.
 
 ### Context rules
 
@@ -251,7 +251,7 @@ In every state but `ok` the first screen stays, with a second row that says what
 
 The screen shows a header, then `USERNAME:` and `PASSWORD:` read by `con_read_line()`. The last header row holds the notice of `lg_notice_line()`, bright, and goes to the serial line with the other rows. At the first login after boot, the first screen already printed the banner, so only the notice goes to the serial line. The device part is set when `devs_cfg_errors()` is not 0. The user name is at most 16 characters with no history. The password is at most 32 characters, masked, with no history. Both work from the serial console and from the on-screen keyboard, which a GPIO button opens. When the next user name read is due while another screen covers the login, such as the holotape reader, the login starts it in its `uncover()` callback once that screen closes. See [Covered screens](../ARCHITECTURE.md#covered-screens).
 
-- Ctrl-C or an empty line at `USERNAME:` brings the prompt back. BACK on an empty line does nothing. Nothing counts.
+- Ctrl-C or an empty line at `USERNAME:` brings the prompt back. BACK on an empty line does nothing, except from a GPIO button. BACK and ESC of the matrix keyboard send BACK and do nothing there. Nothing counts.
 - Ctrl-C at `PASSWORD:` shows `LOGIN CANCELLED.` and goes back to `USERNAME:`. Nothing counts.
 - After the password the screen shows `CHECKING CREDENTIALS...`. The check runs one step per loop pass, posted to the loop, so the tick, the input layer and the device watchdog run between two steps. Keys during the check are dropped.
 - A failed check counts once with `lk_fail()` and shows `ACCESS DENIED. N ATTEMPTS LEFT.`. A disabled account with a right password counts and shows the same: the screen never says that the password was right.
@@ -328,4 +328,4 @@ The session service owns the rules of the password game's session. `lg_hack_allo
 
 `sess_hack_check()` applies it to the live state. `sess_hack_begin()` checks again and starts the session with `how=hack`, through the welcome, as a login does. `sess_hack_lock()` locks with `lk_lock()` for `[hack] lockout_s` and shows the lockout screen, which then reads `TERMINAL LOCKED: PASSWORD RECOVERY FAILED.`. With `lockout_s = 0` nothing locks and the login prompt comes back.
 
-The login's user name read has `CON_RL_ALTKEY`: F2 on an empty line ends it with `CON_ALT`, and the login calls the function of `sess_set_hack_entry()`. A GPIO button opens the on-screen keyboard instead, so a terminal with buttons only cannot start the game from the login yet.
+The login's user name read has `CON_RL_ALTKEY`: F2 on an empty line ends it with `CON_ALT`, and the login calls the function of `sess_set_hack_entry()`. `FN2` of the matrix keyboard sends F2 and starts the game. A GPIO button has no F2: there BACK starts the game, and any other button opens the on-screen keyboard. `cv_alt_key()` decides. With the on-screen keyboard open, `FN2` only closes it, and a second `FN2` starts the game.

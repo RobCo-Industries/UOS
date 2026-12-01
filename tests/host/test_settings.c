@@ -28,6 +28,7 @@ TEST(defaults)
     CHECK_EQ(s.hwdog_enabled, 0);
     CHECK_EQ(s.hwdog_timeout_ms, 8000u);
     CHECK_EQ(s.buttons_enabled, 1);
+    CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
     CHECK_EQ(s.sound_enabled, 0);
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);
@@ -81,6 +82,49 @@ TEST(input_buttons_key)
     CHECK_EQ(r.bad, 1u);
     CHECK_EQ(r.unknown, 1u);
     CHECK_EQ(s.buttons_enabled, 1);
+}
+
+TEST(input_keyboard_key)
+{
+    static const char *const bad[] = { "yes", "1", "maybe", "" };
+    uos_settings_t s;
+    uos_settings_report_t r;
+    char text[64];
+    unsigned i;
+
+    CHECK_EQ(parse("[input]\nkeyboard = on\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 1u);
+    CHECK_EQ(s.keyboard, UOS_KBD_ON);
+    CHECK_EQ(parse("[input]\nkeyboard = OFF\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 1u);
+    CHECK_EQ(s.keyboard, UOS_KBD_OFF);
+    CHECK_EQ(parse("[input]\nkeyboard = Auto\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 1u);
+    CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
+    CHECK_EQ(parse("[input]\nkeyboard = off\nkeyboard = On\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 2u);
+    CHECK_EQ(s.keyboard, UOS_KBD_ON);
+    for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        snprintf(text, sizeof(text), "[input]\nkeyboard = %s\n", bad[i]);
+        CHECK_EQ(parse(text, &s, &r), UOS_CFG_OK);
+        CHECK_EQ(r.bad, 1u);
+        CHECK_EQ(r.keys, 0u);
+        CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
+    }
+    CHECK_EQ(parse("[input]\nbuttons = off\nkeyboard = off\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 2u);
+    CHECK_EQ(r.unknown, 0u);
+    CHECK_EQ(s.buttons_enabled, 0);
+    CHECK_EQ(s.keyboard, UOS_KBD_OFF);
+}
+
+TEST(setting_names)
+{
+    CHECK_STR(uos_kbd_setting_name(UOS_KBD_AUTO), "auto");
+    CHECK_STR(uos_kbd_setting_name(UOS_KBD_ON), "on");
+    CHECK_STR(uos_kbd_setting_name(UOS_KBD_OFF), "off");
+    CHECK_STR(uos_kbd_setting_name(-1), "unknown");
+    CHECK_STR(uos_kbd_setting_name(3), "unknown");
 }
 
 TEST(watchdog_keys)
@@ -315,6 +359,7 @@ TEST(shipped_card_keeps_watchdog_off)
     CHECK_EQ(s.hwdog_enabled, 0);
     CHECK_EQ(s.hwdog_timeout_ms, 8000u);
     CHECK_EQ(s.buttons_enabled, 1);
+    CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
     CHECK_EQ(s.sound_enabled, 0);
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);

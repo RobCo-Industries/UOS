@@ -34,7 +34,8 @@ SERVICE_COMMANDS = {"uptime": ["uptime"], "vfs": ["fs"], "console": ["readline",
                     "session": ["sess"], "shell": ["sh"], "devices": ["dev"],
                     "holo": ["holo"], "hack": ["hack"], "menu": ["menu"], "sound": []}
 BOOT_ORDER = ["boot", "handoff", "maint", "board", "mbox", "mmu", "screen", "tick", "heap",
-              "input", "selfcheck", "mount", "config", "buttons", "rtc", "sound"] + \
+              "input", "selfcheck", "mount", "config", "buttons", "rtc", "keyboard",
+              "sound"] + \
              ["service"] * len(SERVICES) + ["ready"]
 
 READY = re.compile(r"@RC stage=uos ev=ready [^\n]*\n")
@@ -175,6 +176,64 @@ def batch(vm, commands, timeout=TIMEOUT):
         # Woken by the reader thread when a byte arrives; no fixed sleep.
         with vm._cond:
             vm._cond.wait(min(left, 0.2))
+
+
+# The terminal's matrix keyboard: each key's number in the library's layout,
+# docs/guide/api/kbd.md of RobCo-Core. Letters, digits and signs stand for
+# themselves. SHIFT, CTRL and ALT are the left ones.
+KBD = {"`": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9,
+       "9": 41, "0": 42, "-": 43, "=": 44, "BACK": 45, "HOME": 46, "FN1": 47, "FN2": 48,
+       "FN3": 49,
+       "TAB": 11, "q": 12, "w": 13, "e": 14, "r": 15, "t": 16, "y": 17, "u": 18, "i": 19,
+       "o": 51, "p": 52, "[": 53, "]": 54, "\\": 55, "ESC": 56,
+       "LOCK": 21, "a": 22, "s": 23, "d": 24, "f": 25, "g": 26, "h": 27, "j": 28, "k": 29,
+       "l": 61, ";": 62, "'": 63, "RETURN": 64,
+       "CTRL": 65, "ALT": 66, "SPACE": 67,
+       "SHIFT": 31, "z": 32, "x": 33, "c": 34, "v": 35, "b": 36, "n": 37, "m": 38, ",": 39,
+       ".": 71, "/": 72, "RSHIFT": 73, "RALT": 74, "STOP": 75, "END": 76, "RCTRL": 77}
+
+
+def kbd_lines(vm, lines):
+    """Sends `kbd` and `wait` lines in one port write; asserts every reply is ok."""
+    replies = batch(vm, lines)
+    assert all(status == "ok" for status, _ in replies), (lines, replies)
+
+
+def kbd(vm, name, hold_ms=0):
+    """Presses and releases one keyboard key, held `hold_ms` between the two."""
+    kbd_chord(vm, [], name, hold_ms)
+
+
+def kbd_chord(vm, mods, name, hold_ms=0):
+    """Holds each modifier in order, presses the key, waits, releases the key and the
+    modifiers in reverse order, all in one write."""
+    lines = [f"kbd {KBD[m]} 1" for m in mods] + [f"kbd {KBD[name]} 1"]
+    if hold_ms:
+        lines.append(f"wait {hold_ms}")
+    lines += [f"kbd {KBD[name]} 0"] + [f"kbd {KBD[m]} 0" for m in reversed(mods)]
+    kbd_lines(vm, lines)
+
+
+# The upper sign of each key that has one, as the terminal's layout gives it.
+KBD_SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./"))
+
+
+def kbd_type(vm, text):
+    """Types `text` on the keyboard: a small letter, a digit or a plain sign as its
+    key, a capital or an upper sign as SHIFT with its key, a blank as SPACE. At most
+    8 characters per write, so the input queue never fills."""
+    for i in range(0, len(text), 8):
+        lines = []
+        for ch in text[i:i + 8]:
+            if ch == " ":
+                lines += [f"kbd {KBD['SPACE']} 1", f"kbd {KBD['SPACE']} 0"]
+            elif ch in KBD:
+                lines += [f"kbd {KBD[ch]} 1", f"kbd {KBD[ch]} 0"]
+            else:
+                base = ch.lower() if ch.isalpha() else KBD_SHIFTED[ch]
+                lines += [f"kbd {KBD['SHIFT']} 1", f"kbd {KBD[base]} 1",
+                          f"kbd {KBD[base]} 0", f"kbd {KBD['SHIFT']} 0"]
+        kbd_lines(vm, lines)
 
 
 def state(vm):

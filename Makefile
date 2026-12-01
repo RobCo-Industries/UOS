@@ -75,6 +75,8 @@ PURE_KERNEL := \
               src/kernel/buttons.c \
               src/kernel/event.c \
               src/kernel/hwdog.c \
+              src/kernel/keyboard.c \
+              src/kernel/keytext.c \
               src/kernel/maintreg.c \
               src/kernel/portcall.c \
               src/kernel/screen.c \

@@ -70,6 +70,15 @@ def hooks_image(robco_build, build_dir):
 
 
 @pytest.fixture(scope="session")
+def kbd_names_image(robco_build, build_dir):
+    """A test build whose screens name the keys of the matrix keyboard though no
+    chip answers. It has the test hooks too. Never shipped."""
+    out = os.path.join(build_dir, "kbdnames")
+    flags = (f"BUILD={out}", "EXTRA_CFLAGS=-DUOS_TEST_HOOKS=1 -DUOS_TEST_KBD_NAMES=1")
+    return robco_build(ROOT, flags=flags, image=os.path.join(out, "uos.img"))
+
+
+@pytest.fixture(scope="session")
 def tick_fail_image(robco_build, build_dir):
     """A test build where tick_init() reports a failure. Never shipped."""
     out = os.path.join(build_dir, "tickfail")

@@ -38,7 +38,8 @@ TEST(duplicates_are_refused)
 
 TEST(library_builtins_are_refused)
 {
-    static const char *const names[] = { "key", "char", "text", "dial", "switch", "wait", "stats" };
+    static const char *const names[] = { "key", "char", "text", "dial", "switch", "wait", "stats",
+                                         "kbd" };
     uos_maint_table_t t;
     unsigned i;
 

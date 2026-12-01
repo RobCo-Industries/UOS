@@ -5,7 +5,7 @@
  * tests and bring-up, not for users.
  *
  * The library answers its built-in commands (key, char, text, dial, switch,
- * wait, stats). Every other line goes to dispatch(), which looks the first word
+ * wait, stats, kbd). Every other line goes to dispatch(), which looks the first word
  * up in the registry of uos_maint.h. Commands registered here:
  *   help           the registered commands with their help, sorted
  *   state          one line: phase, screen, user, card, last error

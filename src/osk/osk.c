@@ -2,6 +2,8 @@
 
 #include "robco/klibc.h"
 
+_Static_assert(OSK_SRC > INPUT_SRC_KEYBOARD, "OSK_SRC must differ from every library source");
+
 /* Layout data: OSK_CHAR_ROWS rows of OSK_CHAR_COLS characters per layer. */
 static const char osk_chars[OSK_LAYERS][OSK_CHAR_ROWS][OSK_CHAR_COLS + 1] = {
     {

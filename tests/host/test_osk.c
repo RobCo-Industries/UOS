@@ -716,3 +716,13 @@ TEST(osk_strerror_text)
     CHECK_STR(osk_strerror(OSK_ERR_SCREEN), "screen too small for the keyboard");
     CHECK_STR(osk_strerror(-99), "unknown keyboard code");
 }
+
+TEST(osk_source_is_no_library_source)
+{
+    CHECK_EQ(OSK_SRC, 255u);
+    CHECK(OSK_SRC != INPUT_SRC_GPIO);
+    CHECK(OSK_SRC != INPUT_SRC_SERIAL);
+    CHECK(OSK_SRC != INPUT_SRC_SCRIPT);
+    CHECK(OSK_SRC != INPUT_SRC_GPIOX);
+    CHECK(OSK_SRC != INPUT_SRC_KEYBOARD);
+}

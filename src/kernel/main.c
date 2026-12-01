@@ -4,9 +4,8 @@
  *
  * Bring-up runs in a fixed order with one marker per step, see
  * docs/ARCHITECTURE.md: boot, handoff, maint, board, mbox, mmu, screen,
- * tick, heap, input, selfcheck, mount, config, buttons, rtc, one service
- * line per
- * service, then the first screen and ready.
+ * tick, heap, input, selfcheck, mount, config, buttons, rtc, keyboard,
+ * one service line per service, then the first screen and ready.
  */
 
 #include <stdarg.h>
@@ -23,6 +22,7 @@
 #include <robco/i2c.h>
 #include <robco/input.h>
 #include <robco/irq.h>
+#include <robco/kbd.h>
 #include <robco/klibc.h>
 #include <robco/mbox.h>
 #include <robco/mmu.h>
@@ -31,11 +31,13 @@
 #include <robco/rtc.h>
 #include <robco/sd.h>
 #include <robco/tick.h>
+#include <robco/timer.h>
 #include <robco/uart.h>
 #include <robco/uart_mini.h>
 
 #include "uos.h"
 #include "uos_buttons.h"
+#include "uos_keyboard.h"
 #include "uos_service.h"
 
 #define SCREEN_W 640
@@ -208,15 +210,15 @@ static void mount_card(void)
  * The full config marker, the longest one. Its worst case: the format's own
  * text, which counts each conversion as two characters, plus every field at
  * its widest. 16 numbers at 11 characters, the name and the hack user at
- * their limits, and 22 for result, scheme and difficulty. A new field must
+ * their limits, and 24 for result, scheme, difficulty and keyboard. A new field must
  * fit too, or the build fails here.
  */
 #define CONFIG_FMT                                                                  \
     "config result=%s line=%u keys=%u bad=%u clamped=%u unknown=%u name=%s "        \
     "scheme=%s retries=%u login_lockout=%u hack=%d user=%s attempts=%u "            \
-    "difficulty=%s hack_lockout=%u console=%u buttons=%d sound=%d fan=%d volume=%u "    \
-    "trace=%d"
-#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 16 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 22)
+    "difficulty=%s hack_lockout=%u console=%u buttons=%d keyboard=%s "               \
+    "sound=%d fan=%d volume=%u trace=%d"
+#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 16 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 24)
 _Static_assert(CONFIG_MARK_WORST < UOS_MARK_MAX, "the config marker can be cut");
 /* Room for the next fields. */
 _Static_assert(CONFIG_MARK_WORST + 64 <= UOS_MARK_MAX, "the config marker leaves less than 64 bytes");
@@ -235,21 +237,24 @@ static void read_config(void)
 
     uos_settings_default(&settings);
     if (uos.card != UOS_CARD_OK) {
-        UOS_MARK("config result=skipped name=%s buttons=%d " AUDIO_FIELDS, name_word(),
-                 settings.buttons_enabled, AUDIO_ARGS);
+        UOS_MARK("config result=skipped name=%s buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+                 settings.buttons_enabled,
+                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
     rc = fs_read_file(UOS_CFG_PATH, cfg_text, sizeof(cfg_text), &len);
     if (rc == FS_ERR_NOENT) {
-        UOS_MARK("config result=missing name=%s buttons=%d " AUDIO_FIELDS, name_word(),
-                 settings.buttons_enabled, AUDIO_ARGS);
+        UOS_MARK("config result=missing name=%s buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+                 settings.buttons_enabled,
+                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
     if (rc != 0) {
         uos.cfg_bad = 1;
         uos_set_error("config");
-        UOS_MARK("config result=bad why=read rc=%d buttons=%d " AUDIO_FIELDS, rc,
-                 settings.buttons_enabled, AUDIO_ARGS);
+        UOS_MARK("config result=bad why=read rc=%d buttons=%d keyboard=%s " AUDIO_FIELDS, rc,
+                 settings.buttons_enabled,
+                 uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
     rc = uos_settings_parse(cfg_text, len, &settings, &r);
@@ -266,7 +271,8 @@ static void read_config(void)
              settings.login_retries, settings.login_lockout_s, settings.hack_enabled,
              settings.hack_user, settings.hack_attempts,
              uos_difficulty_name(settings.hack_difficulty), settings.hack_lockout_s,
-             uos.fb_ok ? console_scheme() : 0u, settings.buttons_enabled, AUDIO_ARGS);
+             uos.fb_ok ? console_scheme() : 0u, settings.buttons_enabled,
+             uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
 }
 
 /* The MMU with the library's identity map, and the caches. Before the
@@ -336,6 +342,45 @@ static void init_rtc(void)
     }
     uos.rtc = rc == 0 && rtc_present();
     UOS_MARK("rtc present=%d rc=%d", uos.rtc, rc);
+}
+
+/*
+ * The matrix keyboard, unless UOS.CFG turns it off. init_rtc() just ran
+ * i2c_init(), so this step does not run it again. With no chip the start
+ * costs one transfer and the boot goes on. The setting on makes that an
+ * error. Held keys repeat, characters too, for the line editor.
+ */
+static void start_keyboard(void)
+{
+    int setting = settings.keyboard;
+    int rc = 0, attach = 0;
+    uint32_t ms = 0;
+
+    if (setting != UOS_KBD_OFF) {
+        uint32_t t0 = timer_now_ms();
+
+        rc = input_kbd_start(&kbd_terminal, UOS_KBD_REPEAT_MS, UOS_KBD_RATE_MS,
+                             KBD_REPEAT_CHARS);
+        ms = timer_now_ms() - t0;
+        attach = input_kbd_attach_rc();
+    }
+    uos.keyboard = uos_kbd_result(setting, rc, attach);
+    if (uos_kbd_fault(setting, uos.keyboard)) {
+        uos_set_error("keyboard");
+    }
+    UOS_MARK("keyboard result=%s rc=%d attach=%d setting=%s ms=%u",
+             uos_kbd_result_name(uos.keyboard), rc, attach, uos_kbd_setting_name(setting),
+             (unsigned)ms);
+}
+
+int uos_kbd_named(void)
+{
+#if defined(UOS_TEST_KBD_NAMES) && UOS_TEST_KBD_NAMES
+    /* Test builds only: QEMU has no model of the chip. */
+    return 1;
+#else
+    return uos.keyboard == UOS_KBD_R_ACTIVE;
+#endif
 }
 
 #if defined(UOS_TEST_EARLY_FAULT) && UOS_TEST_EARLY_FAULT
@@ -422,6 +467,7 @@ void robco_main(void)
     read_config();
     start_buttons();
     init_rtc();
+    start_keyboard();
     uos_services_init();
 
     uos_loop_init();

@@ -38,6 +38,7 @@
 #include "sess.h"
 #include "sh.h"
 #include "uos.h"
+#include "uos_keytext.h"
 #include "uos_maint.h"
 #include "uos_text.h"
 #include "uos_service.h"
@@ -133,6 +134,7 @@ static void put_row(unsigned row, const char *text, unsigned attr)
 static void holo_draw(uos_screen_t *s)
 {
     static char lines[HF_ROWS][HF_LINE_SIZE];
+    char keys[HF_LINE_SIZE];
     unsigned i;
 
     (void)s;
@@ -152,6 +154,9 @@ static void holo_draw(uos_screen_t *s)
         return;
     }
     hs_apply(lines, hs.r.screen == HF_SCR_TAPES, hs.scan, hs.kept, hs.total, hs.msg);
+    /* The footer is fixed text: hs_apply() never writes it. */
+    uos_key_hint(keys, sizeof(keys), lines[HF_ROW_FOOTER], uos_kbd_named());
+    uos_key_hint(lines[HF_ROW_FOOTER], HF_LINE_SIZE, keys, 0);
     for (i = 0; i < HF_ROWS; i++) {
         put_row(i, lines[i], i == 0 ? CONSOLE_ATTR_BRIGHT :
                              lines[i][0] == '>' ? CONSOLE_ATTR_INVERSE : CONSOLE_ATTR_NORMAL);

@@ -45,6 +45,7 @@
 #include "tui.h"
 #include "tuiscr.h"
 #include "uos.h"
+#include "uos_keytext.h"
 #include "uos_maint.h"
 #include "uos_service.h"
 #include "uos_text.h"
@@ -450,6 +451,7 @@ static void draw_frame(unsigned rows)
 static void menu_draw(uos_screen_t *s)
 {
     static tui_line_t lines[TUI_LINES_MAX];
+    char keys[TUI_COLS + 1];
     unsigned rows;
     unsigned cols;
     int n;
@@ -465,18 +467,27 @@ static void menu_draw(uos_screen_t *s)
     cols = console_cols();
     n = tui_layout(&tm, lines, TUI_LINES_MAX);
     for (i = 0; i < n; i++) {
-        size_t len = k_strlen(lines[i].text);
+        const char *text = lines[i].text;
+        size_t len;
 
         /* The rule row is a drawn line. */
         if (lines[i].row == TUI_ROW_RULE || lines[i].row >= rows || lines[i].col >= cols) {
             continue;
         }
+        /* The footer is fixed text, and so is the message row while the
+         * menu asks its question. Every other row can hold data. */
+        if (lines[i].row == TUI_ROW_FOOTER ||
+            (lines[i].row == TUI_ROW_MSG && tm.state == TUI_ST_CONFIRM)) {
+            uos_key_hint(keys, sizeof(keys), text, uos_kbd_named());
+            text = keys;
+        }
+        len = k_strlen(text);
         if (len > cols - lines[i].col - 1u) {
             len = cols - lines[i].col - 1u;
         }
         console_set_cursor(lines[i].col, lines[i].row);
         console_set_attr(lines[i].attr);
-        console_write(lines[i].text, len);
+        console_write(text, len);
     }
     console_set_attr(CONSOLE_ATTR_NORMAL);
     draw_frame(rows);

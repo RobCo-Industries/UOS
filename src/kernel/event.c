@@ -57,3 +57,14 @@ int uos_ev_fresh_key(const uos_event_t *ev)
 {
     return ev != NULL && ev->type == UOS_EV_KEY && ev->value == INPUT_PRESS;
 }
+
+int uos_ev_fresh(const uos_event_t *ev)
+{
+    if (ev == NULL) {
+        return 0;
+    }
+    if (ev->type == UOS_EV_CHAR) {
+        return ev->value != INPUT_REPEAT;
+    }
+    return uos_ev_fresh_key(ev);
+}

@@ -750,3 +750,9 @@ int sh_maint_note(const char *user, char *buf, size_t size)
     buf[n] = '\0';
     return (int)n;
 }
+
+const char *sh_term_keys_line(int kbd)
+{
+    return kbd ? "Serial echo on the PL011, keys from the keyboard, serial line and buttons"
+               : "Serial echo on the PL011, keyboard from the serial line and the buttons";
+}

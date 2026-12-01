@@ -50,6 +50,11 @@
 #define UOS_VOLUME_MAX          100
 #define UOS_VOLUME_DEF          80
 
+/* [input] keyboard. */
+#define UOS_KBD_AUTO            0       /* look for the chip, go on without it */
+#define UOS_KBD_ON              1       /* a silent chip is an error */
+#define UOS_KBD_OFF             2       /* start nothing */
+
 /* scheme when UOS.CFG does not set it. */
 #define UOS_SCHEME_UNSET        (-1)
 
@@ -67,6 +72,7 @@ typedef struct {
     int hwdog_enabled;          /* [watchdog] enabled: 1 or 0, off by default */
     unsigned hwdog_timeout_ms;  /* [watchdog] timeout_ms */
     int buttons_enabled;        /* [input] buttons: 1 or 0, on by default */
+    int keyboard;               /* [input] keyboard: UOS_KBD_*, auto by default */
     int sound_enabled;          /* [audio] sound: 1 or 0, off by default */
     int fan_enabled;            /* [audio] fan: 1 or 0, off by default; not used yet */
     unsigned volume;            /* [audio] volume, 0 to 100 */
@@ -99,5 +105,7 @@ int uos_settings_parse(const char *text, size_t len, uos_settings_t *s,
 const char *uos_scheme_name(int scheme);
 /* "novice", "advanced", "expert", "master", "unknown" otherwise. */
 const char *uos_difficulty_name(int diff);
+/* "auto", "on", "off"; "unknown" otherwise. */
+const char *uos_kbd_setting_name(int setting);
 
 #endif

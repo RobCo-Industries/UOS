@@ -37,7 +37,7 @@
 /* Prints "@RC stage=uos ev=<fmt>" as one line on the PL011. Any context.
  * The text is cut at UOS_MARK_MAX - 1 characters. The longest marker is
  * config; main.c checks at build time that it fits. */
-#define UOS_MARK_MAX            544
+#define UOS_MARK_MAX            576
 void uos_mark(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #define UOS_MARK(...) uos_mark(__VA_ARGS__)
 
@@ -94,6 +94,7 @@ typedef struct {
     int cfg_bad;                /* UOS.CFG had bad, clamped or unknown values, or a bad line */
     int rtc;                    /* a real-time clock answered */
     int buttons;                /* UOS_BUTTONS_*: the panel buttons after the boot step */
+    int keyboard;               /* UOS_KBD_R_*: the matrix keyboard after the boot step */
     char user[UOS_USER_NAME_MAX + 1];   /* logged-in user, "" for none */
     char error[32];             /* last error, short, no spaces; "" for none */
 } uos_state_t;
@@ -223,9 +224,14 @@ void uos_first_set_next(uos_screen_t *s);
 /*
  * The two notice rows of the system screen, copied and cut to 79
  * characters; NULL restores the default text. `reboot_key` non-zero lets
- * F4 restart the terminal from that screen. Loop or service init.
+ * F4 restart the terminal from that screen: SHIFT with FN1 on the matrix
+ * keyboard sends F4. The caller names the key in row1. Loop or service init.
  */
 void uos_first_set_notice(const char *row0, const char *row1, int reboot_key);
+
+/* 1 when the screens name the keys of the matrix keyboard: the keyboard
+ * step found it active. Fixed for the whole run. */
+int uos_kbd_named(void);
 
 /* The tick of the last key or character the loop took from the input
  * layer. Any context. */

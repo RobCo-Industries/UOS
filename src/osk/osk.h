@@ -37,7 +37,12 @@
 
 /* Output queue. */
 #define OSK_OUT_MAX         16u     /* events the queue holds */
-#define OSK_SRC             3u      /* source field of emitted events */
+/*
+ * Source field of emitted events. The library owns the low source
+ * numbers, and no backend may share this one: 255 is the far end of
+ * the one-byte field.
+ */
+#define OSK_SRC             255u
 
 /* Results of osk_handle(). */
 #define OSK_IGNORED         0       /* not for the keyboard; the caller handles it */

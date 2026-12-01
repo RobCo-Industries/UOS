@@ -15,7 +15,7 @@ This is the reference of every command of the UOS shell. The command table in `s
   - some refused: the command acts on the others, then prints `%UOS-I-SKIPPED, N files skipped: not enough privilege` before its count message, and the `cmd state=end` marker has `skipped=N`;
   - nothing matched: `%UOS-W-NOFILES`, with `skipped=0`.
 - `/OUTPUT=file` replaces the file only when the command succeeds, with a final message of severity `S` or `I`. An error, a warning such as `%UOS-W-NOCLOCK` or `%UOS-W-NOFILES`, Ctrl-C or text over 64 KiB leave an existing file exactly as it was. The new text goes in with one atomic write, so a power cut leaves the whole old or the whole new file.
-- Ctrl-C ends the running command and returns to the prompt with `%UOS-I-CANCEL, operation cancelled`. It works in steps, at a `/CONFIRM` question, at a password, at the `CREATE` lines, in the `TYPE /PAGE` pager, with the on-screen keyboard open, and in a program. Files a loop finished stay done; nothing half-written is left.
+- Ctrl-C, or the `STOP` key of the matrix keyboard, ends the running command and returns to the prompt with `%UOS-I-CANCEL, operation cancelled`. It works in steps, at a `/CONFIRM` question, at a password, at the `CREATE` lines, in the `TYPE /PAGE` pager, with the on-screen keyboard open, and in a program. Files a loop finished stay done; nothing half-written is left.
 - An empty or comment-only line at the prompt does nothing. Through `sh run` or `sh_run_line()` it is refused.
 - Every message comes from the catalogue in `src/dcl/msg.c` through one map, `sh_err_msg()`. The messages are `%FACILITY-S-IDENT, text`, with `S` the severity: `S` success, `I` information, `W` warning, `E` error.
 
@@ -198,6 +198,7 @@ SYSTEM RESTARTS IN 5 SECONDS.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 ```
 
+- With the matrix keyboard active, the row on the screen names its key: `SYSTEM RESTARTS IN 5 SECONDS.  RETURN: NOW  BACK OR CTRL-C: CANCEL`. The PL011 line keeps `ENTER`: a serial terminal has an Enter key.
 - Keys during the countdown:
 
 | Key | Does |
@@ -205,6 +206,8 @@ SYSTEM SHUTS DOWN IN 1 SECOND.  ENTER: NOW  BACK OR CTRL-C: CANCEL
 | Enter on the serial line, the SELECT button | Ends the countdown and the action runs. Not during the first half second: the Enter that sent the line, a doubled Enter or a held key never acts. |
 | Ctrl-C | Cancels |
 | The BACK button, and Backspace, Delete or a lone Esc on the serial line | Cancels |
+| RETURN on the matrix keyboard | As Enter |
+| BACK, ESC, STOP, or CTRL with C on the matrix keyboard | Cancels |
 | Any other key, and a held key's repeats | Dropped |
 
 - A cancel blanks the row and ends the command with `%UOS-I-CANCEL, operation cancelled`. Nothing is written and nothing stops.
@@ -244,10 +247,10 @@ Format: `SHOW keyword [/OUTPUT=file]`. `/OUTPUT` writes the text to a file, only
 |---|---|
 | `DEFAULT` | The current folder |
 | `USERS` | The session of this terminal: user, terminal, home, privileges |
-| `SYSTEM` | Version, system name, uptime, card state `ok`, `none`, `notree` or `gone`, devices, users, and a `Buttons` line with the boot step's result: `active`, `disabled_stuck`, `off`, `error` or `checking` |
+| `SYSTEM` | Version, system name, uptime, card state `ok`, `none`, `notree` or `gone`, devices, users, a `Buttons` line with the boot step's result: `active`, `disabled_stuck`, `off`, `error` or `checking`, and a `Keyboard` line: `active`, `absent`, `off`, `error`, or `lost` when an active keyboard stopped answering |
 | `TIME` | The date from the clock chip. With no chip, the uptime and `%UOS-W-NOCLOCK`. |
 | `DEVICES [name]` | The device header and one status line per device, read through `DEV:`. When `DEVICES.CFG` had errors or could not be read, the list ends with a `%DEVICE-W-CFGERR` line, such as `%DEVICE-W-CFGERR, DEVICES.CFG has N errors: the serial line names each`. The [admin guide](ADMIN_GUIDE.md) lists its four texts |
-| `TERMINAL` | Columns, rows, text rows and the color scheme |
+| `TERMINAL` | Columns, rows, text rows, the color scheme and the input line: `Serial echo on the PL011, keyboard from the serial line and the buttons`, or with the matrix keyboard active `Serial echo on the PL011, keys from the keyboard, serial line and buttons` |
 | `MEMORY` | The kernel heap: total, used, free, largest free block, blocks |
 
 The card state reads `Card gone` once a file command has met an empty slot. A card put back is not used until UOS restarts. A board whose slot reports no card detect gives read errors and keeps `Card ok`. None of this is checked on real hardware yet.
@@ -268,7 +271,7 @@ Format: `RUN program`, one of `HACK`, `TERMINAL`, `HOLOTAPE`. Starts a program a
 
 `RUN HOLOTAPE` opens the holotape reader over the shell, on the list of tapes, as the menu's holotape entry does. The command ends at once with success. BACK on the list of tapes closes the reader and brings the `$` prompt back. With the reader already open it gives `%UOS-E-PROGERR`. See [holo](modules/holo.md#the-screen).
 
-`RUN HACK` opens the password game's screen over the shell, the same screen F2 opens at the login. The command ends at once with success. The game plays only at the login prompt with nobody logged in, so from a session it shows the session's refusal, `busy`, and nothing else: no game, no win, no lockout. BACK closes it and brings the `$` prompt back. See [hack](modules/hack.md#the-screen).
+`RUN HACK` opens the password game's screen over the shell, the same screen `FN2`, or F2 on a serial keyboard, opens at the login. The command ends at once with success. The game plays only at the login prompt with nobody logged in, so from a session it shows the session's refusal, `busy`, and nothing else: no game, no win, no lockout. BACK closes it and brings the `$` prompt back. See [hack](modules/hack.md#the-screen).
 
 ## LOGIN
 

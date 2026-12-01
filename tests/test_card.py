@@ -104,10 +104,10 @@ def test_longest_config_marker_is_whole(board, uos_image, need_mtools, tmp_path)
         wait_ready(vm)
         cfg = one(vm, "config")
         assert (cfg["result"], cfg["name"], cfg["user"]) == ("ok", name, user), cfg
-        assert list(cfg)[-5:] == ["buttons", "sound", "fan", "volume", "trace"], cfg
+        assert list(cfg)[-6:] == ["buttons", "keyboard", "sound", "fan", "volume", "trace"], cfg
         assert (cfg["buttons"], cfg["volume"], cfg["trace"]) == ("1", "100", "1"), cfg
         line = next(l for l in vm.serial.splitlines() if " ev=config " in l)
-        assert line.rstrip().endswith(" buttons=1 sound=0 fan=0 volume=100 trace=1"), line
+        assert line.rstrip().endswith(" buttons=1 keyboard=auto sound=0 fan=0 volume=100 trace=1"), line
 
 
 def test_missing_cfg_marker_has_buttons(board, uos_image, need_mtools, tmp_path):

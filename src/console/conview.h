@@ -14,7 +14,7 @@
 
 #include "tui.h"
 
-/* The key that opens the on-screen keyboard from a serial terminal. */
+/* The key that opens the on-screen keyboard, from any source but the matrix keyboard. */
 #define CV_OSK_KEY          INPUT_KEY_F4
 
 /* The status row of the pager: at most this many characters. */
@@ -37,9 +37,17 @@ unsigned cv_input_row(unsigned want, unsigned first, unsigned count);
 /*
  * Non-zero when `ev` opens the keyboard: the keyboard is closed and the
  * event is a KEY press or repeat from a GPIO button, or a press of
- * CV_OSK_KEY from any source.
+ * CV_OSK_KEY from any source but the matrix keyboard. A person at the
+ * matrix keyboard has no use for the on-screen one.
  */
 int cv_opens_osk(const input_event_t *ev, int osk_open);
+
+/*
+ * Non-zero when `ev` closes the open on-screen keyboard: it is open and
+ * the event is a character, or a key press or repeat, from the matrix
+ * keyboard. The event then goes to the line editor.
+ */
+int cv_closes_osk(const input_event_t *ev, int osk_open);
 
 /* The key that ends a read with CON_ALT when the caller asked for it. */
 #define CV_ALT_KEY          INPUT_KEY_F2
@@ -71,6 +79,20 @@ unsigned cv_line_width(size_t prompt_len, unsigned cols);
  * CV_ERR_ARG.
  */
 int cv_pager_status(const pg_t *p, char *out, size_t size);
+
+/*
+ * The same row with the hints for the matrix keyboard when `kbd` is not
+ * 0: "  ALT+I/K line  ALT+J/L page  HOME/END  BACK quit". With `kbd` 0 it
+ * equals cv_pager_status().
+ */
+int cv_pager_status_for(const pg_t *p, int kbd, char *out, size_t size);
+
+/*
+ * 1 when the pager drops an event: the characters 'k' and 'j' from the
+ * matrix keyboard, where K and J carry the down and the left arrow.
+ * `is_char` is non-zero for a character event. 0 for every other event.
+ */
+int cv_pager_skips(int is_char, unsigned code, unsigned source);
 
 /*
  * Copies `len` bytes, each byte outside printable ASCII as '.', except

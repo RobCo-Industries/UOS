@@ -570,7 +570,7 @@ static void welcome_leave(uos_screen_t *s)
 static int welcome_event(uos_screen_t *s, const uos_event_t *ev)
 {
     (void)s;
-    if (uos_ev_fresh_key(ev) || ev->type == UOS_EV_CHAR) {
+    if (uos_ev_fresh(ev)) {
         welcome_done(NULL);
     }
     return ev->type == UOS_EV_KEY || ev->type == UOS_EV_CHAR;
