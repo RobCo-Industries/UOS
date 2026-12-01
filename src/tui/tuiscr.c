@@ -430,13 +430,16 @@ static void serve(int act)
 static void draw_frame(unsigned rows)
 {
     const console_scheme_t *sc = console_scheme_info(console_scheme());
+    console_rgb_t dim;
     uint32_t colour;
     uint32_t w, y0, y1, x0, x1;
 
     if (sc == NULL || console_cols() < TUI_COLS || rows <= TUI_ROW_MSG) {
         return;
     }
-    colour = fb_rgb(sc->dim.r, sc->dim.g, sc->dim.b);
+    /* The console's own colours follow the brightness: so does the frame. */
+    dim = console_scale_rgb(sc->dim);
+    colour = fb_rgb(dim.r, dim.g, dim.b);
     w = TUI_COLS * FONT_W;
     x0 = FONT_W / 2u - 1u;
     x1 = w - FONT_W / 2u;

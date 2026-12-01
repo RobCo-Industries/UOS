@@ -393,11 +393,14 @@ static void mark_cfg_lists(void)
 /*
  * The refused pins: the UOS mask, whatever [input] buttons says. The six
  * button pins stay refused when the buttons are off, so switching them on
- * later cannot collide with a device. Pins 16, 23 and 24 stay free.
+ * later cannot collide with a device. With [input] knobs on, the four knob
+ * pins are refused too: the setting decides, not the boot step's result,
+ * so a failed start cannot hand them to a device. Else 16, 19, 23 and 24
+ * stay free.
  */
 static uint32_t refused_mask(void)
 {
-    return DV_REFUSED_UOS;
+    return uos_settings()->knobs_enabled ? DV_REFUSED_UOS | DV_PINS_KNOBS : DV_REFUSED_UOS;
 }
 
 static void load(void)

@@ -90,6 +90,19 @@ A held key repeats after half a second, then about six times a second. Letters, 
 
 The administrator turns the keyboard on or off in `UOS.CFG`, see [Settings](ADMIN_GUIDE.md#settings). The terminal works without it: the serial console and the panel buttons stay. Nothing of the keyboard has run on a real terminal yet. The tests type through the emulator's maintenance port.
 
+### The two knobs
+
+The terminal can have two knobs beside the screen. One sets the volume, the other the screen brightness. Turn a knob clockwise to raise its level and back to lower it.
+
+- Each click of a knob moves its level by 5.
+- The volume runs from 0 to 100. The brightness runs from 20 to 100, so the screen never goes dark.
+- A turn past the end does nothing. The level stays at its end.
+- The volume knob clicks once at the new level, so you hear it.
+- The terminal remembers both levels, also after the power goes off. It keeps them 3 seconds after your last turn. A restart or a halt within those 3 seconds loses that last change.
+- A turn is not a key press. It does not count as activity for the idle logout.
+
+The knobs are off until the administrator turns them on, see [Settings](ADMIN_GUIDE.md#settings). Nothing of the knobs has run on a real terminal yet.
+
 ### Buttons and the on-screen keyboard
 
 On a terminal without a keyboard, the on-screen keyboard is the way to type.
@@ -173,7 +186,7 @@ Type `SET PASSWORD`. The terminal asks for your old password, the new one, and t
 
 ### Other commands
 
-- `SHOW SYSTEM`, `SHOW TIME`, `SHOW USERS`, `SHOW TERMINAL`, `SHOW MEMORY` give the terminal's state.
+- `SHOW SYSTEM`, `SHOW TIME`, `SHOW USERS`, `SHOW TERMINAL`, `SHOW MEMORY` give the terminal's state. `SHOW SYSTEM` also gives the sound volume and the screen brightness.
 - `SET TERMINAL /SCHEME=AMBER` changes the colors: `GREEN`, `AMBER`, `BLUE` or `WHITE`, until the next restart.
 - `LOGOUT` ends your session.
 - An operator can type `SET HALT` or `SET HALT SHUTDOWN` to stop the terminal, or `SET HALT RESTART` to restart it. Both count down 5 seconds on the bottom row first. `RETURN` acts at once. `BACK`, `ESC`, `STOP` or Ctrl-C cancel, and then nothing happens. On a serial keyboard, Enter acts and Backspace, Delete or Esc cancel. `/NOWAIT` acts at once. `SHUTDOWN` does not cut the power: the terminal halts, the screen stays on, and the power must be switched off and on. `SET HALT RESTART /MAINTENANCE` restarts into the boot agent's maintenance screen. From there the maintenance image can restore the default users when every password is lost, if the card's `BOOT.CFG` allows it. If the request cannot be saved, the terminal says so and stays up.

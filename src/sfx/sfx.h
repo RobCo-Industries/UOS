@@ -29,6 +29,11 @@ void uos_sfx_scroll(void);
  * hk_event_t, by sfx_hack_sound(). Main context only. */
 void uos_sfx_hack(int ev);
 
+/* Sets the sound level, 0 to 100. A higher value counts as 100. Main context. */
+void uos_sfx_set_volume(unsigned percent);
+/* The sound level, also while the sound is off. */
+unsigned uos_sfx_volume(void);
+
 /* Stops what plays. Does nothing while the sound is off. Any context. */
 void uos_sfx_stop(void);
 

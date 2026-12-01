@@ -13,6 +13,7 @@
 
 #include "bootlines.h"
 #include "uos_event.h"
+#include "uos_levels.h"
 #include "uos_screen.h"
 #include "uos_settings.h"
 #include "uos_timer.h"
@@ -37,7 +38,7 @@
 /* Prints "@RC stage=uos ev=<fmt>" as one line on the PL011. Any context.
  * The text is cut at UOS_MARK_MAX - 1 characters. The longest marker is
  * config; main.c checks at build time that it fits. */
-#define UOS_MARK_MAX            576
+#define UOS_MARK_MAX            640
 void uos_mark(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #define UOS_MARK(...) uos_mark(__VA_ARGS__)
 
@@ -94,6 +95,7 @@ typedef struct {
     int cfg_bad;                /* UOS.CFG had bad, clamped or unknown values, or a bad line */
     int rtc;                    /* a real-time clock answered */
     int buttons;                /* UOS_BUTTONS_*: the panel buttons after the boot step */
+    int knobs;                  /* UOS_KNOBS_R_*: the two knobs after the boot step */
     int keyboard;               /* UOS_KBD_R_*: the matrix keyboard after the boot step */
     char user[UOS_USER_NAME_MAX + 1];   /* logged-in user, "" for none */
     char error[32];             /* last error, short, no spaces; "" for none */
@@ -112,6 +114,14 @@ int uos_card_now(void);
 
 /* The settings from UOS.CFG, or the defaults. */
 const uos_settings_t *uos_settings(void);
+
+/* ---- Levels ----------------------------------------------------------- */
+
+/* The level now: UOS_LEVEL_VOLUME or UOS_LEVEL_BRIGHTNESS. 0 for another value. */
+unsigned uos_level(unsigned what);
+/* Sets a level. 1 when it changed, 0 when it was that value already, -1 for a
+ * value outside the range of `what` or another `what`. Main context. */
+int uos_level_set(unsigned what, unsigned value);
 
 /* ---- Event loop ------------------------------------------------------- */
 

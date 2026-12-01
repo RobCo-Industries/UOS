@@ -901,6 +901,10 @@ static int show_system(sh_job_t *j)
     sh_out(j, line);
     k_snprintf(line, sizeof(line), "Keyboard %s", uos_kbd_show(uos.keyboard, input_kbd_status()));
     sh_out(j, line);
+    k_snprintf(line, sizeof(line), "Volume %u", uos_level(UOS_LEVEL_VOLUME));
+    sh_out(j, line);
+    k_snprintf(line, sizeof(line), "Brightness %u", uos_level(UOS_LEVEL_BRIGHTNESS));
+    sh_out(j, line);
     return sh_end(j, DCL_NORMAL, NULL, 0, 0);
 }
 

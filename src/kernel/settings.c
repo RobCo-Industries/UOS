@@ -184,6 +184,8 @@ static int on_key(const char *section, const char *key, const char *value, unsig
             set_name(c, value);
         } else if (same(key, "scheme")) {
             set_choice(c, value, &s->scheme, schemes, COUNT(schemes));
+        } else if (same(key, "brightness")) {
+            set_range(c, value, &s->brightness, UOS_BRIGHT_MIN, UOS_BRIGHT_MAX);
         } else {
             c->r->unknown++;
         }
@@ -224,6 +226,8 @@ static int on_key(const char *section, const char *key, const char *value, unsig
             set_bool(c, value, &s->buttons_enabled);
         } else if (same(key, "keyboard")) {
             set_choice(c, value, &s->keyboard, kbds, COUNT(kbds));
+        } else if (same(key, "knobs")) {
+            set_bool(c, value, &s->knobs_enabled);
         } else {
             c->r->unknown++;
         }
@@ -253,6 +257,7 @@ void uos_settings_default(uos_settings_t *s)
     k_memset(s, 0, sizeof(*s));
     k_memcpy(s->name, UOS_DEFAULT_NAME, sizeof(UOS_DEFAULT_NAME));
     s->scheme = UOS_SCHEME_UNSET;
+    s->brightness = UOS_BRIGHT_DEF;
     s->login_retries = UOS_RETRIES_DEF;
     s->login_lockout_s = UOS_LOGIN_LOCK_DEF;
     s->login_idle_s = UOS_LOGIN_IDLE_DEF;
@@ -265,6 +270,7 @@ void uos_settings_default(uos_settings_t *s)
     s->hwdog_timeout_ms = UOS_HWDOG_MS_DEF;
     s->buttons_enabled = 1;
     s->keyboard = UOS_KBD_AUTO;
+    s->knobs_enabled = 0;
     s->sound_enabled = 0;
     s->fan_enabled = 0;
     s->volume = UOS_VOLUME_DEF;

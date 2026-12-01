@@ -9,13 +9,14 @@ mixed with the fan's first bytes, as `op=pcm`, then the fan's rest as
 
 import os
 import re
+import time
 
 from test_login import login
 from test_sound import PICKS, check_ramp, login_card, user_prompt
-from uos import ROOT, TIMEOUT, alone, wait_marker, wait_ready
+from uos import ROOT, TIMEOUT, alone, answer, batch, wait_marker, wait_ready
 
 FAN_CFG = (b"[system]\nname = TEST TERMINAL\n[audio]\nsound = on\nfan = on\n"
-           b"volume = 40\ntrace = on\n")
+           b"volume = 60\ntrace = on\n")
 NOFAN_CFG = (b"[system]\nname = TEST TERMINAL\n[audio]\nsound = on\nfan = off\n"
              b"volume = 40\ntrace = on\n")
 FAN_MS = 83374 * 1000 / 37500
@@ -133,3 +134,81 @@ def test_reboot_stops_the_fan(board, hooks_image, need_mtools, tmp_path):
         first = vm.serial.index("@RC stage=uos ev=shutdown name=sound")
         end = vm.serial.index("@RC stage=uos ev=boot ", first)
         assert "ev=audio" not in vm.serial[first:end], vm.serial[first:]
+
+
+LOW_FAN_CFG = FAN_CFG.replace(b"volume = 60", b"volume = 40")
+FAN_CRC = re.compile(r"\bcrc=" + H["FAN_CRC32"] + r"\b")
+
+
+def guest_wait(vm):
+    """1500 ms of guest time: three chances for the top-up."""
+    replies = batch(vm, ["wait 1500", "state"])
+    assert all(s == "ok" for s, _ in replies), replies
+
+
+def plain_key(vm):
+    """A key plays its plain table."""
+    key = "KEY_" + PICKS[0].upper()
+    vm.send("A", port=0)
+    vm.wait_for(line_re("pcm", H[key + "_LEN"], H[key + "_CRC32"]), timeout=TIMEOUT)
+    return key
+
+
+def fan_after(vm, start):
+    """Waits for a line with the fan's length and CRC after serial offset `start`."""
+    pat = re.compile(r"@RC stage=uos ev=audio op=(?:pcm|pcm_next) (?:rate=37500 )?len="
+                     + H["FAN_LEN"] + r" [^\n]*crc=" + H["FAN_CRC32"] + r"[^\n]*\n")
+    end = time.monotonic() + TIMEOUT
+    while not pat.search(vm.serial, start):
+        assert time.monotonic() < end, vm.serial[start:]
+        time.sleep(0.05)
+
+
+def test_the_fan_waits_under_50(board, uos_image, need_mtools, tmp_path):
+    """Fan on at volume 40: the fan never starts, and a key plays its plain table."""
+    with alone(uos_image, board, login_card(tmp_path, LOW_FAN_CFG)) as vm:
+        wait_ready(vm)
+        check_ramp(vm)
+        guest_wait(vm)
+        assert not FAN_CRC.search(vm.serial), vm.serial
+        user_prompt(vm)
+        plain_key(vm)
+        guest_wait(vm)
+        assert "op=pcm_next" not in vm.serial, vm.serial
+        assert not FAN_CRC.search(vm.serial), vm.serial
+
+
+def test_the_fan_starts_when_the_level_reaches_50(board, uos_image, need_mtools, tmp_path):
+    """A fan that never ran starts once the level reaches 50, and a key then plays
+    over it."""
+    with alone(uos_image, board, login_card(tmp_path, LOW_FAN_CFG)) as vm:
+        wait_ready(vm)
+        check_ramp(vm)
+        start = len(vm.serial)
+        answer(vm, "level volume 50")
+        fan_after(vm, start)
+        user_prompt(vm)
+        start = len(vm.serial)
+        vm.send("A", port=0)
+        check_head_rest(vm, "key_" + PICKS[0], start)
+
+
+def test_the_fan_stops_under_50_and_comes_back(board, uos_image, need_mtools, tmp_path):
+    """Under 50 the fan stops at once and stays off; at 55 it starts again."""
+    with alone(uos_image, board, login_card(tmp_path, FAN_CFG)) as vm:
+        wait_ready(vm)
+        check_ramp(vm)
+        vm.wait_for(fan_pcm(), timeout=TIMEOUT)
+        mark = len(vm.serial)
+        answer(vm, "level volume 45")
+        vm.wait_for(re.compile(r"@RC stage=uos ev=audio op=stop[^\n]*\n"), timeout=TIMEOUT)
+        stop = vm.serial.find("op=stop", mark)
+        assert stop >= 0, vm.serial[mark:]
+        guest_wait(vm)
+        user_prompt(vm)
+        plain_key(vm)
+        guest_wait(vm)
+        assert not FAN_CRC.search(vm.serial, stop), vm.serial[stop:]
+        mark = len(vm.serial)
+        answer(vm, "level volume 55")
+        fan_after(vm, mark)

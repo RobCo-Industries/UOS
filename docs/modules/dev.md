@@ -104,9 +104,10 @@ The device service attaches each declared chip once, at init, before the boot wr
 | 18 | PWM audio on the Zero. Refused on every board, so one card works on all of them. | `DV_PINS_FIXED` |
 | 5, 6, 17, 22, 26, 27 | the six buttons: UP, DOWN, LEFT, RIGHT, SELECT, BACK | `DV_PINS_BUTTONS` |
 | 16, 23, 24 | the dial: push, A, B | `DV_PINS_DIAL` |
+| 16, 19, 23, 24 | the terminal's knobs: brightness A and B, volume A and B. Refused in UOS only with `[input] knobs` on. | `DV_PINS_KNOBS` |
 | 28 and up | PWM audio on Pi 1 to 3 (40, 41, 45), SD routing (34 to 39, 48 to 53), pins not on the header | always |
 
-`DV_REFUSED_DEFAULT` refuses all of these. It leaves 7 free pins: 4, 12, 13, 19, 20, 21 and 25. UOS has six buttons and no dial, so its glue passes `DV_REFUSED_UOS`, which frees the dial's pins. That leaves 10 free Pi pins: 4, 12, 13, 16, 19, 20, 21, 23, 24 and 25. So at most 10 devices can load on Pi pins. With expanders, up to `DV_MAX_DEVICES`, 24, load in all.
+`DV_REFUSED_DEFAULT` refuses all of these. It leaves 7 free pins: 4, 12, 13, 19, 20, 21 and 25. UOS has six buttons and no dial, so its glue passes `DV_REFUSED_UOS`, which frees the dial's pins. That leaves 10 free Pi pins: 4, 12, 13, 16, 19, 20, 21, 23, 24 and 25. So at most 10 devices can load on Pi pins. With `[input] knobs` on, the glue adds `DV_PINS_KNOBS`, which leaves 6: 4, 12, 13, 20, 21 and 25. With expanders, up to `DV_MAX_DEVICES`, 24, load in all.
 
 ## Pins pulled up at reset
 

@@ -179,4 +179,13 @@ enum {
 
 unsigned sfx_topup(int busy, int can_queue);
 
+/*
+ * The fan loop turns to grit at a low sound level. Under this level it
+ * waits.
+ */
+#define SFX_FAN_MIN_VOLUME 50u
+
+/* 1 when the fan may run: the setting is on and the level is at or above the minimum. */
+int sfx_fan_runs(int fan_setting, unsigned volume);
+
 #endif

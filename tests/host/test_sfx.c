@@ -462,3 +462,15 @@ TEST(sfx_topup_rule)
     /* Nothing plays: start the fan again. */
     CHECK_EQ(sfx_topup(0, 0), SFX_TOPUP_START);
 }
+
+TEST(sfx_fan_volume_rule)
+{
+    CHECK_EQ(SFX_FAN_MIN_VOLUME, 50u);
+    CHECK_EQ(sfx_fan_runs(0, 0), 0);
+    CHECK_EQ(sfx_fan_runs(0, 50), 0);
+    CHECK_EQ(sfx_fan_runs(0, 100), 0);
+    CHECK_EQ(sfx_fan_runs(1, 0), 0);
+    CHECK_EQ(sfx_fan_runs(1, 49), 0);
+    CHECK_EQ(sfx_fan_runs(1, 50), 1);
+    CHECK_EQ(sfx_fan_runs(1, 100), 1);
+}

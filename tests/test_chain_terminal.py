@@ -8,14 +8,16 @@ import contextlib
 import os
 import re
 
+from harness.boot import SCRIPT_PORT
 from harness.pigpio import PiGpio
 
+from test_chain_maint import agent_settled
 from test_hack import ROW_MSG, guess, likeness, state, win
 from test_login import DEFAULT_USERS, SHELL_BANNER, login
 from test_menu import labels, pick, wait_menu
 from test_shell import expect, marks, wait_marker
-from uos import BOOT_ORDER, ROOT, TIMEOUT, _mtools, after_chain, answer, card_put, dump_until, \
-    events, key, one, order, wait_ready
+from uos import BOOT_ORDER, KBD, ROOT, TIMEOUT, _mtools, after_chain, answer, batch, card_put, \
+    dump_until, events, kbd, kbd_lines, kbd_type, key, one, order, wait_ready
 
 POST = ["memory", "video", "timer", "sd", "fat", "rng", "rtc", "audio", "keyboard"]
 
@@ -286,3 +288,142 @@ def test_whole_chain_game_lockout(board, chain_card, chain_images, need_mtools, 
             dump_until(vm, lambda r: r[ROW_MSG].startswith("TERMINAL UNLOCKED"))
             login(vm, "GUEST", DEFAULT_USERS["GUEST"])
             assert wait_marker(vm, "session state=start user=GUEST how=login", 1)
+
+
+def slow_boot(sd, tmp_path):
+    """Gives the first stage's key window 10000 ms and the agent's countdown 30 s
+    on the card copy, so a key never races the host. The first key ends each wait."""
+    text = card_file(sd, "ROBCO/BOOT.CFG", tmp_path).decode()
+    for name, value in (("timeout", "30"), ("delay_ms", "10000")):
+        text, n = re.subn(rf"(?m)^{name}\s*=.*$", f"{name} = {value}", text)
+        assert n == 1, f"{name} is set {n} times in BOOT.CFG"
+    card_put(sd, "ROBCO/BOOT.CFG", text.encode(), tmp_path)
+
+
+def pushed(vm):
+    """The events the running stage's input layer took, from its stats line."""
+    reply = vm.script("stats", timeout=TIMEOUT)
+    m = re.match(r"ok pushed=(\d+) dropped=\d+$", reply.status)
+    assert m, reply
+    return int(m.group(1))
+
+
+def silent_release(vm, name):
+    """Sends the release of a key the running stage never saw go down. Asserts it
+    pushed no event, and returns the count."""
+    before = pushed(vm)
+    kbd_lines(vm, [f"kbd {KBD[name]} 0"])
+    after = pushed(vm)
+    assert before == after, f"the release of {name} pushed {after - before} events"
+    return after
+
+
+def wait_stage(vm, stage, prefix, n=1):
+    """Waits for the n-th marker of `stage` that starts with "ev=<prefix>"."""
+    head = prefix.split()
+    one_line = rf"@RC stage={stage} ev=" + re.escape(prefix) + r"(?:[ \r][^\n]*)?\n"
+    vm.wait_for(re.compile(r"(?:" + one_line + r"[\s\S]*?){" + str(n) + r"}"), timeout=TIMEOUT)
+    found = [m for m in events(vm, head[0], stage)
+             if all(m.get(k) == v for k, v in (f.split("=", 1) for f in head[1:]))]
+    assert len(found) >= n, (stage, prefix, n, found)
+    return found[n - 1]
+
+
+def keyboard_absent(vm, stage):
+    kb = one(vm, "keyboard", stage)
+    assert (kb["result"], kb["rc"], kb["attach"]) == ("absent", "-8", "-41"), kb
+    return kb
+
+
+def test_whole_chain_keyboard(board, chain_card, chain_images, need_mtools, tmp_path):
+    """One person at the keyboard, with no serial cable: the space bar opens the
+    first stage's shell, typed `continue` leaves it, the space bar stops the boot
+    menu's countdown, two digits and RETURN boot UOS, and GUEST logs in and out.
+    The RETURN that jumps is released in the next stage and types nothing there."""
+    retros, _ = chain_images
+    names, default, _, path = boot_cfg(chain_card, tmp_path)
+    assert len(names) >= 2 and default == "UOS", \
+        "the session needs a card with two boot entries or more and UOS as the default"
+    slow_boot(chain_card, tmp_path)
+    mine = names.index(default) + 1
+    other = next(i for i in range(1, len(names) + 1) if i != mine)
+
+    with after_chain(retros, board, chain_card) as vm:
+        # The first stage: no chip, so every key comes from a kbd line.
+        vm.wait_for("@RC stage=bios ev=key_window", timeout=TIMEOUT)
+        kb = keyboard_absent(vm, "bios")
+        assert kb["i2c"] == "0", kb
+        kbd(vm, "SPACE")
+        sh = wait_stage(vm, "bios", "shell")
+        assert (sh["reason"], sh["available"]) == ("key", "1"), sh
+        assert one(vm, "shell_request", "bios")["source"] == "keyboard"
+        assert one(vm, "key_window_end", "bios")["key"] == "1"
+
+        # The press of RETURN alone: the stage jumps and never answers its release.
+        kbd_type(vm, "continue")
+        vm.send(f"kbd {KBD['RETURN']} 1\n", port=SCRIPT_PORT)
+        wait_stage(vm, "bootagent", "countdown state=start")
+        cmd = one(vm, "shell_cmd", "bios")
+        assert (cmd["name"], cmd["rc"]) == ("continue", "0"), cmd
+        assert len(events(vm, "jump", "bios")) == 1, vm.serial
+
+        # The boot agent starts its own keyboard and trusts the first stage.
+        kb = keyboard_absent(vm, "bootagent")
+        assert kb["i2c"] == "0", kb
+        assert one(vm, "input", "bootagent")["live"] == "serial,script"
+        assert one(vm, "handoff", "bootagent")["trusted"] == "1"
+        agent_count = silent_release(vm, "RETURN")
+        assert agent_settled(vm)["counting"] == "1"
+        assert not [m for m in events(vm, "countdown", "bootagent")
+                    if m.get("state") == "stopped"], vm.serial
+        assert not events(vm, "choose", "bootagent"), vm.serial
+        kbd(vm, "SPACE")
+        wait_stage(vm, "bootagent", "countdown state=stopped")
+        assert pushed(vm) > agent_count
+        assert not events(vm, "choose", "bootagent"), vm.serial
+
+        # The agent prints select only when the selection moves.
+        kbd(vm, str(other))
+        assert wait_stage(vm, "bootagent", "select")["index"] == str(other)
+        kbd(vm, str(mine))
+        sel = wait_stage(vm, "bootagent", "select", 2)
+        assert (sel["index"], sel["name"]) == (str(mine), default), sel
+        (status, _), = batch(vm, [f"kbd {KBD['RETURN']} 1"])
+        assert status == "ok", status
+        ch = wait_stage(vm, "bootagent", "choose")
+        assert (ch["index"], ch["name"], ch["path"], ch["via"]) == \
+            (str(mine), default, path, "key"), ch
+
+        # UOS, with its own keyboard, at the login screen.
+        wait_ready(vm)
+        keyboard_absent(vm, "uos")
+        assert one(vm, "keyboard")["setting"] == "auto"
+        handoff = one(vm, "handoff")
+        assert (handoff["trusted"], handoff["prev"]) == ("1", "2"), handoff
+        assert one(vm, "ready")["screen"] == "login"
+        assert len(events(vm, "choose", "bootagent")) == 1, vm.serial
+        at = [vm.serial.find(f"@RC stage={s} ev=keyboard ") for s in ("bios", "bootagent", "uos")]
+        assert -1 < at[0] < at[1] < at[2], at
+
+        wait_marker(vm, "login state=user", 1)
+        uos_count = silent_release(vm, "RETURN")
+        assert len(marks(vm, "login state=user")) == 1, vm.serial
+        assert not marks(vm, "login state=pass"), vm.serial
+
+        # GUEST types the name and the password, which goes through SHIFT.
+        kbd_type(vm, "guest")
+        assert pushed(vm) > uos_count
+        kbd(vm, "RETURN")
+        wait_marker(vm, "login state=pass", 1)
+        kbd_type(vm, DEFAULT_USERS["GUEST"])
+        kbd(vm, "RETURN")
+        start = wait_marker(vm, "session state=start", 1)
+        assert (start["user"], start["how"]) == ("GUEST", "login"), start
+        wait_marker(vm, "session screen=shell", 1)
+        kbd_type(vm, "logout")
+        kbd(vm, "RETURN")
+        end = wait_marker(vm, "session state=end", 1)
+        assert (end["user"], end["reason"]) == ("GUEST", "user"), end
+
+    robco = _mtools(chain_card, "mdir", "-b", "::/ROBCO").upper()
+    assert "MAINT.REQ" not in robco, robco
