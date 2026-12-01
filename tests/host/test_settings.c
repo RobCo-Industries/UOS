@@ -17,6 +17,7 @@ TEST(defaults)
     uos_settings_default(&s);
     CHECK_STR(s.name, "ROBCO TERMINAL");
     CHECK_EQ(s.scheme, UOS_SCHEME_UNSET);
+    CHECK_EQ(s.brightness, 100u);
     CHECK_EQ(s.login_retries, 3u);
     CHECK_EQ(s.login_lockout_s, 30u);
     CHECK_EQ(s.login_idle_s, 0u);
@@ -33,6 +34,38 @@ TEST(defaults)
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);
     CHECK_EQ(s.trace_enabled, 0);
+}
+
+TEST(system_brightness_key)
+{
+    static const unsigned good[] = { 20, 60, 100 };
+    char text[64];
+    uos_settings_t s;
+    uos_settings_report_t r;
+    unsigned i;
+
+    for (i = 0; i < 3; i++) {
+        snprintf(text, sizeof(text), "[system]\nbrightness = %u\n", good[i]);
+        CHECK_EQ(parse(text, &s, &r), UOS_CFG_OK);
+        CHECK_EQ(r.keys, 1u);
+        CHECK_EQ(r.clamped, 0u);
+        CHECK_EQ(s.brightness, good[i]);
+    }
+    CHECK_EQ(parse("[system]\nbrightness = 19\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.clamped, 1u);
+    CHECK_EQ(s.brightness, 20u);
+    CHECK_EQ(parse("[system]\nbrightness = 0\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.clamped, 1u);
+    CHECK_EQ(s.brightness, 20u);
+    CHECK_EQ(parse("[system]\nbrightness = 101\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.clamped, 1u);
+    CHECK_EQ(s.brightness, 100u);
+    CHECK_EQ(parse("[system]\nbrightness = dim\nbrightness =\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.bad, 2u);
+    CHECK_EQ(r.unknown, 0u);
+    CHECK_EQ(s.brightness, 100u);
+    CHECK_EQ(parse("[system]\nbrightness = 40\nbrightness = 70\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(s.brightness, 70u);
 }
 
 TEST(audio_keys)
@@ -364,4 +397,5 @@ TEST(shipped_card_keeps_watchdog_off)
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);
     CHECK_EQ(s.trace_enabled, 0);
+    CHECK_EQ(s.brightness, 100u);
 }

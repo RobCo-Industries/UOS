@@ -175,3 +175,8 @@ unsigned sfx_topup(int busy, int can_queue)
     }
     return busy ? SFX_TOPUP_NONE : SFX_TOPUP_START;
 }
+
+int sfx_fan_runs(int fan_setting, unsigned volume)
+{
+    return fan_setting && volume >= SFX_FAN_MIN_VOLUME;
+}

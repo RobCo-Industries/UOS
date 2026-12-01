@@ -49,6 +49,9 @@
 #define UOS_VOLUME_MIN          0       /* [audio] volume */
 #define UOS_VOLUME_MAX          100
 #define UOS_VOLUME_DEF          80
+#define UOS_BRIGHT_MIN          20      /* [system] brightness */
+#define UOS_BRIGHT_MAX          100
+#define UOS_BRIGHT_DEF          100
 
 /* [input] keyboard. */
 #define UOS_KBD_AUTO            0       /* look for the chip, go on without it */
@@ -61,6 +64,7 @@
 typedef struct {
     char name[UOS_NAME_MAX + 1];
     int scheme;                 /* CONSOLE_SCHEME_* 0 to 3, or UOS_SCHEME_UNSET */
+    unsigned brightness;        /* [system] brightness, 20 to 100 */
     unsigned login_retries;
     unsigned login_lockout_s;
     unsigned login_idle_s;      /* seconds without a key before logout, 0 never */
@@ -74,7 +78,7 @@ typedef struct {
     int buttons_enabled;        /* [input] buttons: 1 or 0, on by default */
     int keyboard;               /* [input] keyboard: UOS_KBD_*, auto by default */
     int sound_enabled;          /* [audio] sound: 1 or 0, off by default */
-    int fan_enabled;            /* [audio] fan: 1 or 0, off by default; not used yet */
+    int fan_enabled;            /* [audio] fan: 1 or 0, off by default */
     unsigned volume;            /* [audio] volume, 0 to 100 */
     int trace_enabled;          /* [audio] trace: 1 or 0, off by default */
 } uos_settings_t;
