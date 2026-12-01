@@ -22,6 +22,14 @@
  * behind it. Its poll runs the top-up every SFX_TOPUP_MS. A one-shot
  * then plays as its head, with the fan's rest queued behind it. With
  * `fan = off` every sound plays its plain table.
+ *
+ * The level. The service keeps the sound level, from `[audio] volume`
+ * at the start, and uos_sfx_set_volume() changes it, with the sound on
+ * or off. The fan runs only at a level of SFX_FAN_MIN_VOLUME or more, by
+ * sfx_fan_runs(). Under it the fan waits: a sound plays its plain table
+ * and the top-up queues nothing. When a change takes a running fan under
+ * the minimum, the service stops what plays at once. When the level
+ * comes back, the next top-up starts the fan.
  */
 
 #include <robco/audio.h>
@@ -51,6 +59,7 @@ static const sfx_rest_ops_t rest_ops = { audio_rest_mid, audio_busy, audio_stop 
                    UOS_SFX_PASS_BAD_HEAD_LEN)
 
 static volatile int fan;        /* [audio] fan, until a stop */
+static unsigned volume = UOS_VOLUME_DEF;        /* the sound level, 0 to 100 */
 static int fan_live;            /* the heads are mixed and the fan runs */
 static uint32_t fan_ms;         /* the last top-up */
 static uint8_t heads[HEADS_LEN];
@@ -75,8 +84,11 @@ static int fan_begin(void)
     size_t at = 0;
     unsigned i;
 
-    if (!fan || fan_live) {
-        return fan && fan_live;
+    if (!sfx_fan_runs(fan, volume)) {
+        return 0;
+    }
+    if (fan_live) {
+        return 1;
     }
     if (!sfx_rest_ready(&rest, &rest_ops)) {
         return 0;
@@ -231,11 +243,32 @@ void uos_sfx_stop(void)
     }
 }
 
+void uos_sfx_set_volume(unsigned percent)
+{
+    int ran = fan_live && sfx_fan_runs(fan, volume);
+
+    volume = percent > UOS_VOLUME_MAX ? UOS_VOLUME_MAX : percent;
+    if (!on) {
+        return;
+    }
+    audio_set_volume(volume);
+    /* Under the minimum the fan stops at once, with any sound over it. */
+    if (ran && !sfx_fan_runs(fan, volume)) {
+        audio_stop();
+    }
+}
+
+unsigned uos_sfx_volume(void)
+{
+    return volume;
+}
+
 static int sfx_init(void)
 {
     const uos_settings_t *s = uos_settings();
     int rc = 0;
 
+    volume = s->volume > UOS_VOLUME_MAX ? UOS_VOLUME_MAX : s->volume;
     trace = s->trace_enabled;
     sfx_pick_init(&pick);
     sfx_gap_init(&gap);
@@ -243,7 +276,7 @@ static int sfx_init(void)
     if (s->sound_enabled) {
         rc = audio_init();
         if (rc == 0) {
-            audio_set_volume(s->volume);
+            audio_set_volume(volume);
             rc = audio_rest_mid();
         }
         on = rc == 0;

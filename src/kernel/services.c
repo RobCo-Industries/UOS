@@ -24,6 +24,7 @@ extern const uos_service_t uos_svc_holo;
 extern const uos_service_t uos_svc_hack;
 extern const uos_service_t uos_svc_menu;
 extern const uos_service_t uos_svc_sound;
+extern const uos_service_t uos_svc_levels;
 
 #if defined(UOS_TEST_HOOKS) && UOS_TEST_HOOKS
 /* Test builds only: a service whose init fails, first in the table, so the
@@ -62,6 +63,7 @@ static const uos_service_t *const services[] = {
     &uos_svc_holo,
     &uos_svc_hack,
     &uos_svc_menu,
+    &uos_svc_levels,
     /* END SERVICES */
 };
 

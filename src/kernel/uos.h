@@ -13,6 +13,7 @@
 
 #include "bootlines.h"
 #include "uos_event.h"
+#include "uos_levels.h"
 #include "uos_screen.h"
 #include "uos_settings.h"
 #include "uos_timer.h"
@@ -112,6 +113,14 @@ int uos_card_now(void);
 
 /* The settings from UOS.CFG, or the defaults. */
 const uos_settings_t *uos_settings(void);
+
+/* ---- Levels ----------------------------------------------------------- */
+
+/* The level now: UOS_LEVEL_VOLUME or UOS_LEVEL_BRIGHTNESS. 0 for another value. */
+unsigned uos_level(unsigned what);
+/* Sets a level. 1 when it changed, 0 when it was that value already, -1 for a
+ * value outside the range of `what` or another `what`. Main context. */
+int uos_level_set(unsigned what, unsigned value);
 
 /* ---- Event loop ------------------------------------------------------- */
 

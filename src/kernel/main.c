@@ -209,16 +209,16 @@ static void mount_card(void)
 /*
  * The full config marker, the longest one. Its worst case: the format's own
  * text, which counts each conversion as two characters, plus every field at
- * its widest. 16 numbers at 11 characters, the name and the hack user at
+ * its widest. 17 numbers at 11 characters, the name and the hack user at
  * their limits, and 24 for result, scheme, difficulty and keyboard. A new field must
  * fit too, or the build fails here.
  */
 #define CONFIG_FMT                                                                  \
     "config result=%s line=%u keys=%u bad=%u clamped=%u unknown=%u name=%s "        \
     "scheme=%s retries=%u login_lockout=%u hack=%d user=%s attempts=%u "            \
-    "difficulty=%s hack_lockout=%u console=%u buttons=%d keyboard=%s "               \
+    "difficulty=%s hack_lockout=%u console=%u brightness=%u buttons=%d keyboard=%s "    \
     "sound=%d fan=%d volume=%u trace=%d"
-#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 16 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 24)
+#define CONFIG_MARK_WORST (sizeof(CONFIG_FMT) + 17 * 11 + UOS_NAME_MAX + UOS_USER_MAX + 24)
 _Static_assert(CONFIG_MARK_WORST < UOS_MARK_MAX, "the config marker can be cut");
 /* Room for the next fields. */
 _Static_assert(CONFIG_MARK_WORST + 64 <= UOS_MARK_MAX, "the config marker leaves less than 64 bytes");
@@ -237,23 +237,23 @@ static void read_config(void)
 
     uos_settings_default(&settings);
     if (uos.card != UOS_CARD_OK) {
-        UOS_MARK("config result=skipped name=%s buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
-                 settings.buttons_enabled,
+        UOS_MARK("config result=skipped name=%s brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+                 settings.brightness, settings.buttons_enabled,
                  uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
     rc = fs_read_file(UOS_CFG_PATH, cfg_text, sizeof(cfg_text), &len);
     if (rc == FS_ERR_NOENT) {
-        UOS_MARK("config result=missing name=%s buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
-                 settings.buttons_enabled,
+        UOS_MARK("config result=missing name=%s brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, name_word(),
+                 settings.brightness, settings.buttons_enabled,
                  uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
     if (rc != 0) {
         uos.cfg_bad = 1;
         uos_set_error("config");
-        UOS_MARK("config result=bad why=read rc=%d buttons=%d keyboard=%s " AUDIO_FIELDS, rc,
-                 settings.buttons_enabled,
+        UOS_MARK("config result=bad why=read rc=%d brightness=%u buttons=%d keyboard=%s " AUDIO_FIELDS, rc,
+                 settings.brightness, settings.buttons_enabled,
                  uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
         return;
     }
@@ -265,13 +265,16 @@ static void read_config(void)
     if (settings.scheme != UOS_SCHEME_UNSET && inherited_scheme() < 0 && uos.fb_ok) {
         console_set_scheme((unsigned)settings.scheme);
     }
+    if (uos.fb_ok) {
+        console_set_brightness(settings.brightness);
+    }
     UOS_MARK(CONFIG_FMT,
              rc == UOS_CFG_OK ? "ok" : "syntax", r.err_line, r.keys, r.bad, r.clamped,
              r.unknown, name_word(), uos_scheme_name(settings.scheme),
              settings.login_retries, settings.login_lockout_s, settings.hack_enabled,
              settings.hack_user, settings.hack_attempts,
              uos_difficulty_name(settings.hack_difficulty), settings.hack_lockout_s,
-             uos.fb_ok ? console_scheme() : 0u, settings.buttons_enabled,
+             uos.fb_ok ? console_scheme() : 0u, settings.brightness, settings.buttons_enabled,
              uos_kbd_setting_name(settings.keyboard), AUDIO_ARGS);
 }
 
