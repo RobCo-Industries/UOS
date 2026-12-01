@@ -173,7 +173,7 @@ Type `SET PASSWORD`. The terminal asks for your old password, the new one, and t
 
 ### Other commands
 
-- `SHOW SYSTEM`, `SHOW TIME`, `SHOW USERS`, `SHOW TERMINAL`, `SHOW MEMORY` give the terminal's state.
+- `SHOW SYSTEM`, `SHOW TIME`, `SHOW USERS`, `SHOW TERMINAL`, `SHOW MEMORY` give the terminal's state. `SHOW SYSTEM` also gives the sound volume and the screen brightness.
 - `SET TERMINAL /SCHEME=AMBER` changes the colors: `GREEN`, `AMBER`, `BLUE` or `WHITE`, until the next restart.
 - `LOGOUT` ends your session.
 - An operator can type `SET HALT` or `SET HALT SHUTDOWN` to stop the terminal, or `SET HALT RESTART` to restart it. Both count down 5 seconds on the bottom row first. `RETURN` acts at once. `BACK`, `ESC`, `STOP` or Ctrl-C cancel, and then nothing happens. On a serial keyboard, Enter acts and Backspace, Delete or Esc cancel. `/NOWAIT` acts at once. `SHUTDOWN` does not cut the power: the terminal halts, the screen stays on, and the power must be switched off and on. `SET HALT RESTART /MAINTENANCE` restarts into the boot agent's maintenance screen. From there the maintenance image can restore the default users when every password is lost, if the card's `BOOT.CFG` allows it. If the request cannot be saved, the terminal says so and stays up.

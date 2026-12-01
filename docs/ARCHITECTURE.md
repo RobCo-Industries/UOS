@@ -31,12 +31,13 @@ A pure file has no hardware access, no kernel calls and no allocation. Its state
 | `src/kernel/buttons.c` | The six button pins and the `buttons` step's result, `uos_buttons.h` |
 | `src/kernel/keyboard.c` | The `keyboard` step's result, its fault rule and the `SHOW SYSTEM` word, `uos_keyboard.h` |
 | `src/kernel/bootlines.c` | The first screen's text, `bootlines.h` |
+| `src/kernel/levels.c` | The ranges, names and number rule of the two live levels, `uos_levels.h` |
 | `src/kernel/keytext.c` | The key names of the matrix keyboard in fixed screen text, `uos_keytext.h` |
 | `src/kernel/maintreg.c` | The maintenance command table and its word splitting, `uos_maint.h` |
 | `src/kernel/service.c` | The rules that run the service table, `uos_service.h` |
 | `src/kernel/u64dec.c` | Decimal text of a 64-bit value with no division, `uos_u64.h` |
 
-The hardware side is `main.c`, `loop.c`, `panic.c`, `maint.c`, `first.c`, `services.c` and `svc_uptime.c`. Their calls are in `uos.h`, `uos_maint.h` and `uos_service.h`.
+The hardware side is `main.c`, `loop.c`, `panic.c`, `maint.c`, `first.c`, `services.c`, `svc_uptime.c` and `svc_levels.c`. Their calls are in `uos.h`, `uos_maint.h` and `uos_service.h`.
 
 The modules below are pure too. The image links them, but no kernel code calls them yet, so the linker drops them.
 
@@ -80,19 +81,19 @@ Each step prints one marker, `@RC stage=uos ev=<name> ...`, in this order:
 | `input` | The console backend and the maintenance port commands. `gpio=later`: the `buttons` step starts the GPIO backend. |
 | `selfcheck` | `rimg_self_check()`, run first at entry and reported here. Information only. |
 | `mount` | The card by `fs_mount_boot()` with markers `/UOS/UOS.CFG` and `/ROBCO/UOS.SYS`, then the `/UOS` folder: `result=ok`, `none` or `notree` |
-| `config` | `UOS.CFG`: `result=ok`, `syntax`, `missing`, `skipped` or `bad`, with every setting and the counts. It has no `mode=` field: UOS reads no `mode` key. Every `config` marker ends with `buttons=<0\|1>`, the `[input] buttons` setting that applies, the default `1` when the file is missing or cannot be read, then `keyboard=<auto\|on\|off>`, the `[input] keyboard` setting that applies, the default `auto` in the same cases, then `sound=<0\|1> fan=<0\|1> volume=<0-100> trace=<0\|1>`, the `[audio]` settings that apply. |
+| `config` | `UOS.CFG`: `result=ok`, `syntax`, `missing`, `skipped` or `bad`, with every setting and the counts. It has no `mode=` field: UOS reads no `mode` key. Every `config` marker carries `brightness=<20-100>`, the `[system] brightness` that applies, the default `100` when the file is missing or cannot be read. It ends with `buttons=<0\|1>`, the `[input] buttons` setting that applies, the default `1` when the file is missing or cannot be read, then `keyboard=<auto\|on\|off>`, the `[input] keyboard` setting that applies, the default `auto` in the same cases, then `sound=<0\|1> fan=<0\|1> volume=<0-100> trace=<0\|1>`, the `[audio]` settings that apply. |
 | `buttons` | The six panel buttons of `src/kernel/buttons.c`: UP 5, DOWN 6, LEFT 17, RIGHT 22, SELECT 26, BACK 27, active low with pull-ups and a 20 ms debounce. It calls `input_gpio_start()`, then sleeps in `wfi` until the library's 10-tick stuck-line guard ends, 30 ticks at most. `result=active`, `disabled_stuck`, `off`, `error` or `checking`, with `rc`, `setting`, `repeat` and `ticks`, the wait. Repeat, 500 ms then every 150 ms, is set before the guard, so a button held through it repeats. The step turns it off again unless the result is `active`. `repeat` holds the code of the call that set it when `active`, else `none`. `off` touches no pin. `error` sets `error=buttons`. A plain QEMU boot drives no line, so it reads `disabled_stuck`. |
 | `rtc` | I2C and a DS1307 or DS3231 clock, if one answers |
 | `keyboard` | The matrix keyboard: `input_kbd_start()` with the library's terminal layout, after the `rtc` step's `i2c_init()`. `result=active`, `absent`, `off` or `error`, with `rc`, what the start returned, `attach`, `input_kbd_attach_rc()`, `setting`, `auto`, `on` or `off`, and `ms`, the time of the start. A held key repeats after 500 ms, then every 150 ms, characters too. With `auto` a keyboard that does not answer gives `absent` and the boot goes on. With `on` it gives `absent` too and sets `error=keyboard`. With `off` the step calls nothing and touches no bus: `result=off rc=0 attach=0 ms=0`. Any other failed start gives `error` and sets `error=keyboard` under each setting. QEMU has no model of the chip, so a plain QEMU boot reads `result=absent rc=-8 attach=-41`. |
 | `sound` | Printed by the first service, `sound`, before the `service` lines. `result=off` with `rc=0` when `[audio] sound` is off, `on` when `audio_init()` and the rest ramp started, `error` with the library's code otherwise. See [Sound](#sound). |
-| `service` | One line per service, in table order: `name`, `rc`. See [Services](#services). |
+| `service` | One line per service, in table order: `name`, `rc`. See [Services](#services). The last service, `levels`, prints `levels volume=<n> brightness=<n>` before its own line. See [Levels](#levels). |
 | `ready` | The first screen is drawn, or the login replaced it: `screen=first` or `screen=login` |
 
 When there is no card or no `/UOS` folder, UOS still reaches the first screen. The screen says what is missing, `state` reports it and the maintenance port works.
 
 A service whose init fails does not stop the boot. It sets `error=service`.
 
-A `UOS.CFG` scheme applies only when the boot info gave none. Bad values are skipped, out-of-range numbers are clamped to the range, and both set `error=config`.
+A `UOS.CFG` scheme applies only when the boot info gave none. `[system] brightness` applies whenever the screen works. Bad values are skipped, out-of-range numbers are clamped to the range, and both set `error=config`.
 
 ## The event loop
 
@@ -387,12 +388,13 @@ Test builds put a service named `testfail` first, whose init returns -5, so the 
 | 8 | `holo` | `src/holo/holoscr.h` | `vfs` for the tapes, `console` for the pager, `session` for the user's rights |
 | 9 | `hack` | `src/hack/hackscr.h` | `vfs` for the word lists, `session` for its rules, the lock and the session |
 | 10 | `menu` | `src/tui/tuiscr.h` | `shell` for its programs, the session's screen and the command entries, `vfs`, `devices`, `holo`, `console` for the pager |
+| 11 | `levels` | `src/kernel/uos.h` | `sound` for the volume, the console for the brightness |
 
 The session comes after the file system and the console, which it uses. The shell comes after the session, whose `sess_set_next()` it calls at init. Both come before the devices so that the devices stay last: they stop first. Nothing in the device service uses the session; a device command gets its caller's privileges as an argument.
 
-The menu comes after the shell, whose `sh_program_register()` and `sh_session_screen_register()` it calls at init. Its place after `devices` does not break the stop rule above: it has no shutdown work.
+The menu comes after the shell, whose `sh_program_register()` and `sh_session_screen_register()` it calls at init. Its place after `devices` does not break the stop rule above: it has no shutdown work. Neither has `levels`, last in the table.
 
-Shutdown runs in reverse: `menu`, `hack`, `holo`, `devices`, `shell`, `session`, `console`, `vfs`, `uptime`, `sound`. The two screen services have no shutdown work: they hold memory only. The shell has no `shutdown`. The menu has none either. So on a reboot, a halt and a panic the device service is the first service with work, and it drives every output safe before anything else stops. Its `devsafe` lines and `devdown` come right after `ev=shutdown name=devices` and before `ev=shutdown name=console`. `test_link.py` checks this order for all three causes.
+Shutdown runs in reverse: `levels`, `menu`, `hack`, `holo`, `devices`, `shell`, `session`, `console`, `vfs`, `uptime`, `sound`. The two screen services have no shutdown work: they hold memory only. The shell has no `shutdown`. The menu and `levels` have none either. So on a reboot, a halt and a panic the device service is the first service with work, and it drives every output safe before anything else stops. Its `devsafe` lines and `devdown` come right after `ev=shutdown name=devices` and before `ev=shutdown name=console`. `test_link.py` checks this order for all three causes.
 
 A file write cannot be cut by a reboot. `vfs_write_all()` runs in one loop pass, and the `reboot` command waits for the next one. A stepped copy can be cut between two steps. Its new content sits in a work file, and the target keeps its whole old content. The next call that looks at the target removes the work file. `test_link.py` reboots during a 1 MiB copy over a file and checks both. A power cut during a write is not tested: the library's atomic write states that guarantee.
 
@@ -427,12 +429,13 @@ Every command each service registers. The `fs`, `readline`, `page` and `osk` com
 | `hack start\|move <dir> [n]\|select\|back\|state` | `hack` | The password game, see [Password game](#password-game) |
 | `hack seed <n>` | `hack` | Test builds only: the next games use a fixed seed |
 | `menu state\|msg\|show\|list\|pick <n>\|back` | `menu` | The terminal menu, see [Terminal menu](#terminal-menu) |
+| `level [volume\|brightness <n>]` | `levels` | Both levels, or sets one at once: it stands for a control of the outside world. See [Levels](#levels) |
 
 ### How to add a service
 
 1. Write the service in its own file, for example `src/mail/svc.c`, ending with `const uos_service_t uos_svc_mail = { "mail", mail_init, NULL, mail_shutdown };`.
 2. In `src/kernel/services.c`, add one line `extern const uos_service_t uos_svc_mail;` under the comment "One extern per service".
-3. In the same file, add one line `&uos_svc_mail,` in the `services[]` array between `/* BEGIN SERVICES */` and `/* END SERVICES */`. Put it after every service it uses: the order is the start order. Keep `&uos_svc_devices,` last, so the outputs go safe before any other service stops.
+3. In the same file, add one line `&uos_svc_mail,` in the `services[]` array between `/* BEGIN SERVICES */` and `/* END SERVICES */`. Put it after every service it uses: the order is the start order. Keep `&uos_svc_devices,` after every service with shutdown work, so the outputs go safe before any other service stops.
 4. Add the name to `SERVICES` in `tests/uos.py`, so the boot order tests expect its marker, and its commands to `SERVICE_COMMANDS`, so the `help` test expects them.
 
 ### How to add a maintenance command
@@ -730,6 +733,30 @@ No marker holds a password or a command line.
 | `sh prog done <n> <status>` | Test builds. Ends the n-th run of the test program, with the tag that run got, even after its job ended. |
 | `sh run <line>` | Runs the line as the session. The line is quoted as the console's markers quote text: a blank is `%20`. A read at the prompt gives way and comes back after. A shell under another screen, such as the holotape reader, refuses with `sh run=refused why=covered`. |
 
+### Levels
+
+The `levels` service, in `src/kernel/svc_levels.c`, is the one way to change the two live levels. Its pure rules are in `src/kernel/levels.c`.
+
+| Level | Range | Kept by |
+|---|---|---|
+| `volume` | 0 to 100 | the sound service: `uos_sfx_volume()`, `uos_sfx_set_volume()` |
+| `brightness` | 20 to 100 | the console: `console_brightness()`, `console_set_brightness()` |
+
+`uos_level()` reads a level and `uos_level_set()` sets one. A set returns 1 when the level changed, 0 when it held that value already, and -1 for a value outside the range. The floor of 20 keeps the screen readable, and `uos_level_set()` is the one place that holds it. `[system] brightness` starts the screen level: the boot applies it right after the scheme, so the two stages before UOS show their screens at full brightness.
+
+The console scales each channel of the four scheme colours as `(c * percent + 50) / 100`. At 100 no pixel changes. A new brightness redraws the whole grid: up to 640 by 480 pixels cleared and up to 2400 cells drawn. Nobody timed it on a board. That redraw wipes what a screen paints outside the console, such as the menu frame. So after a change in the ready phase `uos_level_set()` calls `uos_screen_expose()`, and every visible screen draws again.
+
+The init prints `ev=levels volume=<n> brightness=<n>` and registers `level`. A change prints no marker: the reply shows it, the sound trace shows the volume and the screen shows the brightness. `SHOW SYSTEM` names both levels.
+
+| Line | Answer |
+|---|---|
+| `level` | `level volume=<n> brightness=<n>`, in every phase, after a panic too |
+| `level volume <n>`, `level brightness <n>` | Sets the level, then the same line with the new values |
+| `level <other> <n>` | `err bad level` |
+| a value that is not a whole number in the range | `err bad value` |
+| a set outside the ready phase | `err not ready` |
+| any other count of words | `err unknown command` |
+
 ### Holotape reader
 
 The `holo` service, `src/holo/holoscr.c`, registers the `holo` command. The reader is a screen: `holo_screen_start(done, ctx)` pushes it, loop only. It scans `SYS$HOLO`, one tape per loop pass, then shows the model's tape list.
@@ -784,7 +811,7 @@ Each action and what answers it:
 
 Every file is read in the key's own loop pass, up to 64 KiB. The menu follows the held-key rule: `tui_map_key()` lets only UP and DOWN repeat. Ctrl-C while a command runs calls `sh_cancel()`.
 
-The draw writes the model's lines and skips its rule row. Lines drawn with `fb_fill_rect()` in the scheme's dim colour stand in for it: a rule under the title, one over the message row, and the two sides between them. The font's box glyphs leave gaps between cells.
+The draw writes the model's lines and skips its rule row. Lines drawn with `fb_fill_rect()` in the scheme's dim colour at the screen's brightness, from `console_scale_rgb()`, stand in for it: a rule under the title, one over the message row, and the two sides between them. The font's box glyphs leave gaps between cells.
 
 Markers: `tui op=check`, `tui op=open mode=`, `tui op=exit`, `tui menu= sel= level= state= msg=` after each change, `tui act=<kind> target= result= why=` for each action, and `tui result=<covered|gone|busy|range>` for a `menu pick` or `menu back` that could not act. The message row also goes once to the PL011.
 
@@ -922,7 +949,7 @@ The `sound` service in `src/sfx/sfx.c` opens the audio path and plays the sound 
 
 With the default `[audio] sound = off` the service does nothing. It never calls `audio_init()`, takes no tick slot and prints no `ev=audio` line. It prints `ev=sound result=off rc=0`.
 
-With `sound = on` its init calls `audio_init()`, sets the `[audio] volume`, and calls `audio_rest_mid()`. That ramp moves the pin's rest level to the midpoint: 882 samples at 22050 Hz, at full scale whatever the volume. It is the first `ev=audio` line, `op=pcm rate=22050 len=882`, then `op=pcm_end`. The marker is `ev=sound result=on rc=0`. A failed call gives `result=error` with the library's code and sets `error=sound`. No effect plays until the ramp has reached its last sample, so a key never cuts it: `uos_sfx()` drops the sound while the driver is busy, then asks `audio_rest_mid()` again, which starts nothing once a ramp has ended and starts one more after a cut. After a second failed ramp no effect plays until the next boot.
+The service keeps the sound level. Its init takes `[audio] volume`, with the sound on or off, and `uos_sfx_set_volume()` changes it later. With `sound = on` its init calls `audio_init()`, hands the level to `audio_set_volume()`, and calls `audio_rest_mid()`. That ramp moves the pin's rest level to the midpoint: 882 samples at 22050 Hz, at full scale whatever the volume. It is the first `ev=audio` line, `op=pcm rate=22050 len=882`, then `op=pcm_end`. The marker is `ev=sound result=on rc=0`. A failed call gives `result=error` with the library's code and sets `error=sound`. No effect plays until the ramp has reached its last sample, so a key never cuts it: `uos_sfx()` drops the sound while the driver is busy, then asks `audio_rest_mid()` again, which starts nothing once a ramp has ended and starts one more after a cut. After a second failed ramp no effect plays until the next boot.
 
 The loop calls `uos_sfx_poll()` on every pass. QEMU has no PWM, so the library queues one trace record per play, and `audio_poll()` prints the queue with `k_printf()`. The library has no call that drains the queue without printing. So the poll points the `k_printf()` hook somewhere else for the call, then back at `uart_putc()`:
 
@@ -942,6 +969,7 @@ With `[audio] fan = on` the fan loops under the other sounds. The driver plays o
 - To play a one-shot of `n` bytes, it starts the head with `AUDIO_PRIORITY` and queues the fan's rest, `fan[n .. end)`. A new start drops the buffer that waited behind the old play. The rank lane, the scroll gap and the key pick keep their rules.
 - The service's poll in the event loop runs the top-up every 500 ms. `sfx_topup()` gives the step: a free queue takes the next pass of the fan, and when nothing plays the fan starts again. The top-up takes no tick slot and no kernel timer.
 - A stop, at a reboot, a halt, a panic or the device watchdog's reset, also ends the top-up, so the fan stays off.
+- The fan runs only at a volume of 50 or more: `sfx_fan_runs()`, with `SFX_FAN_MIN_VOLUME`. Under it the fan loop turns to grit, so the fan waits. The service mixes and starts nothing, the top-up queues nothing, and a sound plays its plain table. A level change that takes a running fan under 50 calls `audio_stop()` once, which cuts the fan and any sound over it at once. When the level reaches 50 again, the next top-up starts the fan, within 500 ms. A fan that never ran because the volume stayed under 50 since the boot starts the same way.
 
 With `fan = off` every sound plays its plain table, as before. In the trace a head is `op=pcm` and a queued rest or pass is `op=pcm_next`. The generator's `--bed fan` writes each head's and rest's length and CRC-32 into the header, and a host test compares the C mix with them. The loudest one-shot and the fan sum to 102 steps, under the clamp. The rest behind the longest head lasts more than 500 ms, so a top-up always comes before it ends.
 

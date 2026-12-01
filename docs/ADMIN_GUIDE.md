@@ -387,6 +387,7 @@ A bad entry inside a good file is skipped and the rest of the menu works. To giv
 |---|---|---|---|
 | `system` | `name` | `ROBCO TERMINAL` | The terminal's name on the login and menu screens |
 | `system` | `scheme` | unset | `green`, `amber`, `blue` or `white`, when the boot stage passed no colour |
+| `system` | `brightness` | 100 | The screen level, 20 to 100. UOS dims the colours in software, from the moment it reads its settings. |
 | `login` | `retries` | 3 | Failed logins before the lock, 1 to 9 |
 | `login` | `lockout_s` | 30 | Seconds of lock, 0 to 3600 |
 | `login` | `idle_s` | 0 | Seconds with no key before a session ends, 0 for never |
@@ -400,7 +401,7 @@ A bad entry inside a good file is skipped and the rest of the menu works. To giv
 | `input` | `buttons` | on | The six panel buttons on GPIO 5, 6, 17, 22, 26 and 27 |
 | `input` | `keyboard` | auto | The matrix keyboard: `auto`, `on` or `off` |
 | `audio` | `sound` | off | Turns the sound on. Each key the line editor takes clicks. |
-| `audio` | `fan` | off | A quiet fan loop under the other sounds. Needs `sound = on`. Under volume 50 the loop turns to grit, so keep the volume at 50 or more with the fan on. |
+| `audio` | `fan` | off | A quiet fan loop under the other sounds. Needs `sound = on`. Under volume 50 the loop turns to grit, so the fan waits while the volume is under 50 and starts again at 50 or more. |
 | `audio` | `volume` | 80 | 0 to 100 |
 | `audio` | `trace` | off | Prints one `ev=audio` line on the serial line for each sound. Leave it off when you work over serial: every key would print a line. |
 

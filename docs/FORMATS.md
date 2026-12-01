@@ -24,6 +24,7 @@ System settings. Every key is optional. Section and key names, and the word valu
 [system]
 name = ROBCO TERMINAL
 scheme = green
+brightness = 100
 
 [login]
 retries = 3
@@ -56,6 +57,7 @@ trace = off
 |---|---|---|---|
 | `system` | `name` | 1 to 31 printable ASCII characters | `ROBCO TERMINAL` |
 | `system` | `scheme` | `green`, `amber`, `blue` or `white`. Applies only when the boot info gave no scheme. | unset |
+| `system` | `brightness` | 20 to 100: the screen level in percent. UOS dims the four scheme colours in software. | 100 |
 | `login` | `retries` | 1 to 9 | 3 |
 | `login` | `lockout_s` | 0 to 3600 | 30 |
 | `login` | `idle_s` | 0 to 86400 seconds with no key before a session ends, 0 for never | 0 |
@@ -69,7 +71,7 @@ trace = off
 | `input` | `buttons` | as `hack` `enabled`. Starts the six panel buttons at boot | on |
 | `input` | `keyboard` | `auto`, `on` or `off`. `auto` looks for the matrix keyboard and goes on without it. `on` also sets the last error to `keyboard` when no keyboard answers. `off` starts nothing | `auto` |
 | `audio` | `sound` | as `hack` `enabled`. Starts the audio driver and the rest ramp at boot, and plays the key sounds. | off |
-| `audio` | `fan` | as `hack` `enabled`. Plays the fan loop under the other sounds when `sound` is on. | off |
+| `audio` | `fan` | as `hack` `enabled`. Plays the fan loop under the other sounds when `sound` is on. The fan waits while the volume is under 50. | off |
 | `audio` | `volume` | 0 to 100 | 80 |
 | `audio` | `trace` | as `hack` `enabled`. Prints the audio driver's trace lines on the serial line. Off, UOS drops them. | off |
 
