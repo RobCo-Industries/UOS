@@ -45,6 +45,7 @@ timeout_ms = 8000
 [input]
 buttons = on
 keyboard = auto
+knobs = off
 
 [audio]
 sound = off
@@ -70,6 +71,7 @@ trace = off
 | `watchdog` | `timeout_ms` | 1000 to 15000: the time without a loop tick before the board resets | 8000 |
 | `input` | `buttons` | as `hack` `enabled`. Starts the six panel buttons at boot | on |
 | `input` | `keyboard` | `auto`, `on` or `off`. `auto` looks for the matrix keyboard and goes on without it. `on` also sets the last error to `keyboard` when no keyboard answers. `off` starts nothing | `auto` |
+| `input` | `knobs` | `on` or `off`. `on` adds the volume knob on GPIO 23 and 24 and the brightness knob on GPIO 16 and 19, and keeps both levels in [UOS.SET](#uosset) | `off` |
 | `audio` | `sound` | as `hack` `enabled`. Starts the audio driver and the rest ramp at boot, and plays the key sounds. | off |
 | `audio` | `fan` | as `hack` `enabled`. Plays the fan loop under the other sounds when `sound` is on. The fan waits while the volume is under 50. | off |
 | `audio` | `volume` | 0 to 100 | 80 |
@@ -84,13 +86,30 @@ Rules:
 - When a key repeats, the last one wins.
 - A line that does not parse stops the reader. The keys before it apply.
 
-The kernel reads `UOS.CFG` at boot. The session service applies `[login]`, see [session](modules/session.md#the-session-service). The device service reads `[watchdog]`, see [The watchdogs](ARCHITECTURE.md#the-watchdogs). The `buttons` and `keyboard` boot steps read `[input]`, see [Boot order](ARCHITECTURE.md#boot-order). The sound service reads `[audio]`, see [Sound](ARCHITECTURE.md#sound). The password game reads `[hack]` each time it starts, see [hack](modules/hack.md#the-screen):
+The kernel reads `UOS.CFG` at boot. The session service applies `[login]`, see [session](modules/session.md#the-session-service). The device service reads `[watchdog]`, see [The watchdogs](ARCHITECTURE.md#the-watchdogs). The `buttons`, `knobs` and `keyboard` boot steps read `[input]`, and the device service reads `knobs` too, see [Boot order](ARCHITECTURE.md#boot-order). The sound service reads `[audio]`, see [Sound](ARCHITECTURE.md#sound). The password game reads `[hack]` each time it starts, see [hack](modules/hack.md#the-screen):
 
 - `enabled = no` refuses the game.
 - `user` is the account a won game logs in. The game refuses an account that does not exist, is disabled or has the `NOHACK` flag. The shipped default is `GUEST`, the account with no privilege. `ADMIN` and `OPER` carry `NOHACK` on the default card.
 - `attempts` is the number of wrong guesses before the lockout.
 - `difficulty` sets the word length and the number of words.
 - `lockout_s` is how long a lost game locks the terminal. 0 locks nothing.
+
+## UOS.SET
+
+`/UOS/UOS.SET` holds the two levels the knobs set. It is three lines, each ended by a line feed:
+
+```ini
+[knobs]
+volume = 70
+brightness = 95
+```
+
+- UOS reads the file only with `[input] knobs = on`, once, when the levels service starts. It reads at most 128 bytes. A longer file is too big and counts as bad.
+- The file counts only as a whole: the one section `knobs`, and `volume` and `brightness` once each, `volume` 0 to 100 and `brightness` 20 to 100. Anything else is bad: a missing key, a key twice, another key or section, a value out of range, a line that does not parse. A bad file changes no level, and the levels of `UOS.CFG` hold.
+- A good file wins over `brightness` and `volume` of `UOS.CFG`.
+- UOS writes the file 3 seconds after the last change of a level, by a knob or by the maintenance port's `level` command, and only when the levels differ from what the card holds. The write is atomic, as for `SYSUAF.DAT`.
+- A start never writes the file. With no file, none appears until a level changes.
+- With the knobs off, UOS neither reads nor writes the file.
 
 ## SYSUAF.DAT
 

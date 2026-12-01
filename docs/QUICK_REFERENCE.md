@@ -68,6 +68,7 @@ At `$`, `USERNAME:`, `PASSWORD:` and every question. Detail: [USER_MANUAL](USER_
 | `FN2` or F2 on an empty `USERNAME:` | Starts the password game |
 | BACK button on an empty `USERNAME:`, keyboard closed | Starts the password game |
 | Any other panel button | Opens the on-screen keyboard |
+| The two knobs, when on | Volume 0 to 100 and brightness 20 to 100, 5 per click. Kept on the card. [USER_MANUAL](USER_MANUAL.md#the-two-knobs) |
 
 ### On-screen keyboard
 

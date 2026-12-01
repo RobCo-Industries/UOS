@@ -186,7 +186,7 @@ privs = 0
 Limits and rules:
 
 - At most 24 devices. UOS reads at most 8 KiB of the file.
-- Free Pi pins: 4, 12, 13, 16, 19, 20, 21, 23, 24 and 25. Any other pin is refused with `PINUSED`. The six button pins 5, 6, 17, 22, 26 and 27 stay refused even with `[input] buttons = off`, so turning the buttons on later cannot clash with a device.
+- Free Pi pins: 4, 12, 13, 16, 19, 20, 21, 23, 24 and 25. Any other pin is refused with `PINUSED`. The six button pins 5, 6, 17, 22, 26 and 27 stay refused even with `[input] buttons = off`, so turning the buttons on later cannot clash with a device. With `[input] knobs = on`, the knob pins 16, 19, 23 and 24 are refused with `PINUSED` too.
 - GPIO 0 to 8 are pulled up at reset. An `active = high` output on GPIO 4 loads with the warning `PULLUP`, since it may switch on before UOS starts.
 - A device with a bad value is skipped. The others load.
 - A key UOS does not know refuses its whole section with `BADKEY`. So `actve = low` for `active = low` skips the device, and its pin is never driven. Key names are lower-case: `Active` is refused too.
@@ -400,6 +400,7 @@ A bad entry inside a good file is skipped and the rest of the menu works. To giv
 | `watchdog` | `timeout_ms` | 8000 | 1000 to 15000 |
 | `input` | `buttons` | on | The six panel buttons on GPIO 5, 6, 17, 22, 26 and 27 |
 | `input` | `keyboard` | auto | The matrix keyboard: `auto`, `on` or `off` |
+| `input` | `knobs` | off | The volume knob and the brightness knob |
 | `audio` | `sound` | off | Turns the sound on. Each key the line editor takes clicks. |
 | `audio` | `fan` | off | A quiet fan loop under the other sounds. Needs `sound = on`. Under volume 50 the loop turns to grit, so the fan waits while the volume is under 50 and starts again at 50 or more. |
 | `audio` | `volume` | 80 | 0 to 100 |
@@ -410,6 +411,12 @@ A bad value keeps the default. A number out of range is brought to the nearest l
 The buttons are active low: wire each one between its pin and ground. UOS turns on the pull-ups. At boot it waits up to 30 ticks for the stuck-line check. When every line reads pressed for the whole check, as on a terminal with no button panel, UOS turns the buttons off until the next boot and the serial console still works. `SHOW SYSTEM` gives the result on its `Buttons` line.
 
 The matrix keyboard sits on the I2C bus. With `keyboard = auto`, UOS looks for it at boot and goes on without it. With `on`, a keyboard that does not answer is an error: the terminal's last error becomes `keyboard`, and the boot still goes on. Use `on` for a terminal whose only way in is the keyboard. With `off`, UOS starts nothing and sends nothing to the keyboard. `SHOW SYSTEM` gives the result on its `Keyboard` line.
+
+The two knobs are rotary encoders. The volume knob is on GPIO 23 and 24, the brightness knob on GPIO 16 and 19. Wire them as the library's board support spec says, in its part "Terminal knobs": each contact ties its line to ground, and UOS turns on the pull-ups. Software cannot probe an encoder, so `knobs = on` is your word that they are there. With the knobs on, UOS refuses the four pins for devices, see [Devices](#devices).
+
+UOS keeps both levels in `/UOS/UOS.SET`, 3 seconds after the last change, see [FORMATS.md](FORMATS.md#uosset). At a start with the knobs on, the levels of that file win over `brightness` and `volume` of `UOS.CFG`. To go back to the levels of `UOS.CFG`, delete `UOS.SET` on a computer. With the knobs off, UOS neither reads nor writes the file.
+
+On the serial line, the boot prints `ev=knobs result=<on|off|error> rc=<n> setting=<0|1> gpio=<status>` after `buttons`. The `levels` marker ends with `knobs=<0|1> store=<off|loaded|missing|bad>`. Each turn prints `ev=knob what=<volume|brightness> steps=<n> value=<level>`, and each write `ev=knob store=ok volume=<n> brightness=<n> after_ms=<n>` or `ev=knob store=failed rc=<n>`. A bad `UOS.SET` is no error of the terminal: the `levels` marker says `store=bad`, the levels of `UOS.CFG` hold, and the next change writes a whole file.
 
 ## Maintenance
 

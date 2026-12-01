@@ -32,6 +32,7 @@ A pure file has no hardware access, no kernel calls and no allocation. Its state
 | `src/kernel/keyboard.c` | The `keyboard` step's result, its fault rule and the `SHOW SYSTEM` word, `uos_keyboard.h` |
 | `src/kernel/bootlines.c` | The first screen's text, `bootlines.h` |
 | `src/kernel/levels.c` | The ranges, names and number rule of the two live levels, `uos_levels.h` |
+| `src/kernel/knobs.c` | The two knob pins, the `knobs` step's result, the steps of a knob, the text of `UOS.SET` and when to write it, `uos_knobs.h` |
 | `src/kernel/keytext.c` | The key names of the matrix keyboard in fixed screen text, `uos_keytext.h` |
 | `src/kernel/maintreg.c` | The maintenance command table and its word splitting, `uos_maint.h` |
 | `src/kernel/service.c` | The rules that run the service table, `uos_service.h` |
@@ -81,12 +82,13 @@ Each step prints one marker, `@RC stage=uos ev=<name> ...`, in this order:
 | `input` | The console backend and the maintenance port commands. `gpio=later`: the `buttons` step starts the GPIO backend. |
 | `selfcheck` | `rimg_self_check()`, run first at entry and reported here. Information only. |
 | `mount` | The card by `fs_mount_boot()` with markers `/UOS/UOS.CFG` and `/ROBCO/UOS.SYS`, then the `/UOS` folder: `result=ok`, `none` or `notree` |
-| `config` | `UOS.CFG`: `result=ok`, `syntax`, `missing`, `skipped` or `bad`, with every setting and the counts. It has no `mode=` field: UOS reads no `mode` key. Every `config` marker carries `brightness=<20-100>`, the `[system] brightness` that applies, the default `100` when the file is missing or cannot be read. It ends with `buttons=<0\|1>`, the `[input] buttons` setting that applies, the default `1` when the file is missing or cannot be read, then `keyboard=<auto\|on\|off>`, the `[input] keyboard` setting that applies, the default `auto` in the same cases, then `sound=<0\|1> fan=<0\|1> volume=<0-100> trace=<0\|1>`, the `[audio]` settings that apply. |
-| `buttons` | The six panel buttons of `src/kernel/buttons.c`: UP 5, DOWN 6, LEFT 17, RIGHT 22, SELECT 26, BACK 27, active low with pull-ups and a 20 ms debounce. It calls `input_gpio_start()`, then sleeps in `wfi` until the library's 10-tick stuck-line guard ends, 30 ticks at most. `result=active`, `disabled_stuck`, `off`, `error` or `checking`, with `rc`, `setting`, `repeat` and `ticks`, the wait. Repeat, 500 ms then every 150 ms, is set before the guard, so a button held through it repeats. The step turns it off again unless the result is `active`. `repeat` holds the code of the call that set it when `active`, else `none`. `off` touches no pin. `error` sets `error=buttons`. A plain QEMU boot drives no line, so it reads `disabled_stuck`. |
+| `config` | `UOS.CFG`: `result=ok`, `syntax`, `missing`, `skipped` or `bad`, with every setting and the counts. It has no `mode=` field: UOS reads no `mode` key. Every `config` marker carries `brightness=<20-100>`, the `[system] brightness` that applies, the default `100` when the file is missing or cannot be read. It ends with `buttons=<0\|1>`, the `[input] buttons` setting that applies, the default `1` when the file is missing or cannot be read, then `keyboard=<auto\|on\|off>`, the `[input] keyboard` setting that applies, the default `auto` in the same cases, then `knobs=<0\|1>`, the `[input] knobs` setting that applies, the default `0` in the same cases, then `sound=<0\|1> fan=<0\|1> volume=<0-100> trace=<0\|1>`, the `[audio]` settings that apply. |
+| `buttons` | The six panel buttons of `src/kernel/buttons.c`, and with `[input] knobs` on, the two knob dials after them: UP 5, DOWN 6, LEFT 17, RIGHT 22, SELECT 26, BACK 27, active low with pull-ups and a 20 ms debounce. It calls `input_gpio_start()`, then sleeps in `wfi` until the library's 10-tick stuck-line guard ends, 30 ticks at most. `result=active`, `disabled_stuck`, `off`, `error` or `checking`, with `rc`, `setting`, `repeat` and `ticks`, the wait. Repeat, 500 ms then every 150 ms, is set before the guard, so a button held through it repeats. The step turns it off again unless the result is `active`. `repeat` holds the code of the call that set it when `active`, else `none`. `off` touches no pin. `error` sets `error=buttons`. A plain QEMU boot drives no line, so it reads `disabled_stuck`. With the buttons off and the knobs on, the step still starts the backend and waits for the guard. With both off, it starts nothing. |
+| `knobs` | The two knobs of `src/kernel/knobs.c`, added by the `buttons` step as dials 0 and 1: the volume knob on GPIO 23 and 24, the brightness knob on GPIO 16 and 19, 4 transitions per detent, no push. `result=on`, `off` or `error`, with `rc`, the first failed call of the step's adds and start, `setting` and `gpio`, `input_gpio_status_name()` after the wait. `error` sets `error=knobs` and the boot goes on. In QEMU with the buttons on, the guard stops the backend: `gpio=disabled_stuck`, and a `dial` line of the script port still moves a dial's total. With the buttons off it reads `gpio=active`. |
 | `rtc` | I2C and a DS1307 or DS3231 clock, if one answers |
 | `keyboard` | The matrix keyboard: `input_kbd_start()` with the library's terminal layout, after the `rtc` step's `i2c_init()`. `result=active`, `absent`, `off` or `error`, with `rc`, what the start returned, `attach`, `input_kbd_attach_rc()`, `setting`, `auto`, `on` or `off`, and `ms`, the time of the start. A held key repeats after 500 ms, then every 150 ms, characters too. With `auto` a keyboard that does not answer gives `absent` and the boot goes on. With `on` it gives `absent` too and sets `error=keyboard`. With `off` the step calls nothing and touches no bus: `result=off rc=0 attach=0 ms=0`. Any other failed start gives `error` and sets `error=keyboard` under each setting. QEMU has no model of the chip, so a plain QEMU boot reads `result=absent rc=-8 attach=-41`. |
 | `sound` | Printed by the first service, `sound`, before the `service` lines. `result=off` with `rc=0` when `[audio] sound` is off, `on` when `audio_init()` and the rest ramp started, `error` with the library's code otherwise. See [Sound](#sound). |
-| `service` | One line per service, in table order: `name`, `rc`. See [Services](#services). The last service, `levels`, prints `levels volume=<n> brightness=<n>` before its own line. See [Levels](#levels). |
+| `service` | One line per service, in table order: `name`, `rc`. See [Services](#services). The last service, `levels`, prints `levels volume=<n> brightness=<n> knobs=<0\|1> store=<off\|loaded\|missing\|bad>` before its own line. See [Levels](#levels). |
 | `ready` | The first screen is drawn, or the login replaced it: `screen=first` or `screen=login` |
 
 When there is no card or no `/UOS` folder, UOS still reaches the first screen. The screen says what is missing, `state` reports it and the maintenance port works.
@@ -388,7 +390,7 @@ Test builds put a service named `testfail` first, whose init returns -5, so the 
 | 8 | `holo` | `src/holo/holoscr.h` | `vfs` for the tapes, `console` for the pager, `session` for the user's rights |
 | 9 | `hack` | `src/hack/hackscr.h` | `vfs` for the word lists, `session` for its rules, the lock and the session |
 | 10 | `menu` | `src/tui/tuiscr.h` | `shell` for its programs, the session's screen and the command entries, `vfs`, `devices`, `holo`, `console` for the pager |
-| 11 | `levels` | `src/kernel/uos.h` | `sound` for the volume, the console for the brightness |
+| 11 | `levels` | `src/kernel/uos.h` | `sound` for the volume and the knob's click, the console for the brightness, `vfs` for `UOS.SET` |
 
 The session comes after the file system and the console, which it uses. The shell comes after the session, whose `sess_set_next()` it calls at init. Both come before the devices so that the devices stay last: they stop first. Nothing in the device service uses the session; a device command gets its caller's privileges as an argument.
 
@@ -746,7 +748,17 @@ The `levels` service, in `src/kernel/svc_levels.c`, is the one way to change the
 
 The console scales each channel of the four scheme colours as `(c * percent + 50) / 100`. At 100 no pixel changes. A new brightness redraws the whole grid: up to 640 by 480 pixels cleared and up to 2400 cells drawn. Nobody timed it on a board. That redraw wipes what a screen paints outside the console, such as the menu frame. So after a change in the ready phase `uos_level_set()` calls `uos_screen_expose()`, and every visible screen draws again.
 
-The init prints `ev=levels volume=<n> brightness=<n>` and registers `level`. A change prints no marker: the reply shows it, the sound trace shows the volume and the screen shows the brightness. `SHOW SYSTEM` names both levels.
+The init prints `ev=levels volume=<n> brightness=<n> knobs=<0|1> store=<off|loaded|missing|bad>` and registers `level`. A change by `level` prints no marker: the reply shows it, the sound trace shows the volume and the screen shows the brightness. `SHOW SYSTEM` names both levels. It does not name the knobs.
+
+With `[input] knobs` on, the service also reads the two knobs and keeps the levels on the card:
+
+- At init it reads `/UOS/UOS.SET` with `vfs_sys_read_all()`, at most 128 bytes. A whole file sets both levels: `store=loaded`. No file is `store=missing`. Any other read failure, or a text `uos_knob_store_parse()` refuses, is `store=bad`, and the levels of `UOS.CFG` hold. A bad file is no error of the terminal. Nothing sets a level from the file after the init, so a stored level never undoes a turn.
+- Each knob starts from a total of 0, the value of `input_init()`. So a turn made during the boot counts.
+- On each tick, for dial 0 then dial 1, the service takes the steps since its last look from `input_dial_total()`, right across the wrap of the 32-bit total. With steps, the level moves by 5 per step and stops at its limit, then one marker: `knob what=<volume|brightness> steps=<n> value=<level>`. A look at a limit prints the marker too. A volume that changed plays one key click at the new level. A turn at a limit plays nothing.
+- A turn is no key: UOS drops dial events before a screen sees them, and a turn does not restart the idle clock.
+- The service writes `UOS.SET` with `vfs_sys_write_all()` 3 seconds after the last change of a level, by a knob or by `level`, once, and only when the levels differ from what the card holds. It prints `knob store=ok volume=<n> brightness=<n> after_ms=<n>`, the time since the last change, or `knob store=failed rc=<n>`. A failed write is tried again only after the next change.
+- A start never writes. The service has no shutdown, so a change in the last 3 seconds before a reboot, a halt or a panic is lost.
+- With the knobs off, no file call runs, the tick does nothing and a `dial` line changes no level.
 
 | Line | Answer |
 |---|---|
@@ -852,7 +864,7 @@ The word list is read with `vfs_sys_read_all()`: `/UOS/WORDS` is SYSTEM-only, an
 
 The `devices` service, in `src/dev/devglue.c`, applies `/UOS/DEVICES.CFG` to the GPIO pins. Its rules are pure, in `devcfg.c`, `devstate.c` and `devsplan.c`. Other services call `src/dev/devs.h`, prefix `devs_`. Nothing here is validated on real hardware.
 
-Init registers the `DEV:` hooks with the file system, then reads the file with `vfs_sys_read_all()`, at most 8 KiB. It parses it with `DV_REFUSED_UOS`, whatever `[input] buttons` says: the six button pins are always refused, and pins 16, 23 and 24 stay free. Init then attaches each declared expander chip, sets every pin and starts the software watchdog. Its markers:
+Init registers the `DEV:` hooks with the file system, then reads the file with `vfs_sys_read_all()`, at most 8 KiB. It parses it with `DV_REFUSED_UOS`, whatever `[input] buttons` says: the six button pins are always refused. With `[input] knobs` on, it adds `DV_PINS_KNOBS`, so pins 16, 19, 23 and 24 are refused too. The setting decides, not the step's result. With the knobs off, pins 16, 23 and 24 stay free. Init then attaches each declared expander chip, sets every pin and starts the software watchdog. Its markers:
 
 | Marker | Meaning |
 |---|---|
@@ -958,7 +970,7 @@ The loop calls `uos_sfx_poll()` on every pass. QEMU has no PWM, so the library q
 
 The service's shutdown calls `audio_stop()` before a reboot, a halt and from the panic path. The device watchdog calls it too before its reset. A stop after the ramp's end prints nothing more.
 
-The tick has 4 callback slots. With everything on, UOS takes all 4: the GPIO button sampling, the key repeat, the device watchdog and audio. The keyboard takes no tick slot. It takes one poller slot of four, beside the console and the maintenance port.
+The tick has 4 callback slots. With everything on, UOS takes all 4: the GPIO sampling, the key repeat, the device watchdog and audio. The knob dials take no slot of their own: the GPIO sampler reads them with the buttons. The keyboard takes no tick slot. It takes one poller slot of four, beside the console and the maintenance port.
 
 ### The fan
 

@@ -90,6 +90,19 @@ A held key repeats after half a second, then about six times a second. Letters, 
 
 The administrator turns the keyboard on or off in `UOS.CFG`, see [Settings](ADMIN_GUIDE.md#settings). The terminal works without it: the serial console and the panel buttons stay. Nothing of the keyboard has run on a real terminal yet. The tests type through the emulator's maintenance port.
 
+### The two knobs
+
+The terminal can have two knobs beside the screen. One sets the volume, the other the screen brightness. Turn a knob clockwise to raise its level and back to lower it.
+
+- Each click of a knob moves its level by 5.
+- The volume runs from 0 to 100. The brightness runs from 20 to 100, so the screen never goes dark.
+- A turn past the end does nothing. The level stays at its end.
+- The volume knob clicks once at the new level, so you hear it.
+- The terminal remembers both levels, also after the power goes off. It keeps them 3 seconds after your last turn. A restart or a halt within those 3 seconds loses that last change.
+- A turn is not a key press. It does not count as activity for the idle logout.
+
+The knobs are off until the administrator turns them on, see [Settings](ADMIN_GUIDE.md#settings). Nothing of the knobs has run on a real terminal yet.
+
 ### Buttons and the on-screen keyboard
 
 On a terminal without a keyboard, the on-screen keyboard is the way to type.
