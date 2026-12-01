@@ -3,10 +3,15 @@
 
 The console scales each channel of the four scheme colours as
 (c * percent + 50) / 100, so at 100 no pixel changes. The goldens are text
-and hold no pixel: the tests here read pixel values from screenshots. A
-`level` line that changes the screen is followed by one `state` line before
-the screenshot: the port answers a line in a later loop pass than the one
-that drew.
+and hold no pixel: the tests here read pixel values from screenshots.
+
+A `level` line that changes the screen marks it for a draw in the loop's
+next pass. The port can answer more lines before that pass: the loop's idle
+wait reads the port for up to one tick and answers each line it gets. So a
+screenshot first holds the port for 50 ms of guest time with `wait`. The
+idle wait that read the `level` line ends within two ticks, 20 ms, so the
+`state` line after `wait` is read in a later pass, after the draw. Guest
+time does not depend on the speed of the host.
 """
 
 import re
@@ -14,8 +19,8 @@ import re
 from test_menu import login_menu, menu_card
 from test_shell import expect, login, out, shell_card
 from test_sound import KEY_PCM, ON_CFG, check_ramp, key_lines, login_card, user_prompt
-from uos import (IDLE, TIMEOUT, alone, answer, check_golden, dump, one, screenshot,
-                 state, uos_card, wait_ready)
+from uos import (IDLE, TIMEOUT, alone, answer, batch, check_golden, dump, one,
+                 screenshot, state, uos_card, wait_ready)
 
 # The green scheme of src/gfx/schemes.c in the library: background, dim,
 # normal and bright.
@@ -50,7 +55,9 @@ def colours(img):
 
 
 def settled_shot(vm, tmp_path, name):
-    state(vm)
+    """A screenshot once every draw that a line sent before it asked for ran."""
+    (st, _), (ok, _) = batch(vm, ["wait 50", "state"])
+    assert st == "ok" and ok == "ok", (st, ok)
     return screenshot(vm, tmp_path, name)
 
 
