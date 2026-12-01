@@ -37,8 +37,11 @@
  *          18 audio on the Zero, refused on every board.
  *   buttons: UP 5, DOWN 6, LEFT 17, RIGHT 22, SELECT 26, BACK 27.
  *   dial: A 23, B 24, push 16.
- * DV_REFUSED_DEFAULT keeps the dial's pins. UOS has six buttons and no
- * dial, so its glue passes DV_REFUSED_UOS, which frees 16, 23 and 24.
+ *   knobs: the terminal's volume knob on 23 and 24, its brightness knob
+ *          on 16 and 19, section "Terminal knobs".
+ * DV_REFUSED_DEFAULT keeps the dial's pins. UOS passes DV_REFUSED_UOS,
+ * which frees 16, 23 and 24, and adds DV_PINS_KNOBS when [input] knobs
+ * is on.
  */
 #define DV_PINS_FIXED       ((1u << 0) | (1u << 1) | (1u << 2) | (1u << 3) | \
                              (1u << 7) | (1u << 8) | (1u << 9) | (1u << 10) | \
@@ -46,6 +49,7 @@
 #define DV_PINS_BUTTONS     ((1u << 5) | (1u << 6) | (1u << 17) | (1u << 22) | \
                              (1u << 26) | (1u << 27))
 #define DV_PINS_DIAL        ((1u << 16) | (1u << 23) | (1u << 24))
+#define DV_PINS_KNOBS       ((1u << 16) | (1u << 19) | (1u << 23) | (1u << 24))
 #define DV_REFUSED_DEFAULT  (DV_PINS_FIXED | DV_PINS_BUTTONS | DV_PINS_DIAL)
 #define DV_REFUSED_UOS      (DV_PINS_FIXED | DV_PINS_BUTTONS)
 

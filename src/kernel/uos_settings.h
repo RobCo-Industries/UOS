@@ -77,6 +77,7 @@ typedef struct {
     unsigned hwdog_timeout_ms;  /* [watchdog] timeout_ms */
     int buttons_enabled;        /* [input] buttons: 1 or 0, on by default */
     int keyboard;               /* [input] keyboard: UOS_KBD_*, auto by default */
+    int knobs_enabled;          /* [input] knobs: 1 or 0, off by default */
     int sound_enabled;          /* [audio] sound: 1 or 0, off by default */
     int fan_enabled;            /* [audio] fan: 1 or 0, off by default */
     unsigned volume;            /* [audio] volume, 0 to 100 */

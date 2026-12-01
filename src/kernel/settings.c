@@ -226,6 +226,8 @@ static int on_key(const char *section, const char *key, const char *value, unsig
             set_bool(c, value, &s->buttons_enabled);
         } else if (same(key, "keyboard")) {
             set_choice(c, value, &s->keyboard, kbds, COUNT(kbds));
+        } else if (same(key, "knobs")) {
+            set_bool(c, value, &s->knobs_enabled);
         } else {
             c->r->unknown++;
         }
@@ -268,6 +270,7 @@ void uos_settings_default(uos_settings_t *s)
     s->hwdog_timeout_ms = UOS_HWDOG_MS_DEF;
     s->buttons_enabled = 1;
     s->keyboard = UOS_KBD_AUTO;
+    s->knobs_enabled = 0;
     s->sound_enabled = 0;
     s->fan_enabled = 0;
     s->volume = UOS_VOLUME_DEF;

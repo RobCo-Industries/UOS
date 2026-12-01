@@ -30,6 +30,7 @@ TEST(defaults)
     CHECK_EQ(s.hwdog_timeout_ms, 8000u);
     CHECK_EQ(s.buttons_enabled, 1);
     CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
+    CHECK_EQ(s.knobs_enabled, 0);
     CHECK_EQ(s.sound_enabled, 0);
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);
@@ -149,6 +150,36 @@ TEST(input_keyboard_key)
     CHECK_EQ(r.unknown, 0u);
     CHECK_EQ(s.buttons_enabled, 0);
     CHECK_EQ(s.keyboard, UOS_KBD_OFF);
+}
+
+TEST(input_knobs_key)
+{
+    static const char *const yes[] = { "on", "yes", "1" };
+    static const char *const no[] = { "off", "no", "0" };
+    uos_settings_t s;
+    uos_settings_report_t r;
+    char cfg[64];
+    unsigned i;
+
+    for (i = 0; i < 3; i++) {
+        snprintf(cfg, sizeof(cfg), "[input]\nknobs = %s\n", yes[i]);
+        CHECK_EQ(parse(cfg, &s, &r), UOS_CFG_OK);
+        CHECK_EQ(r.keys, 1u);
+        CHECK_EQ(r.bad + r.unknown, 0u);
+        CHECK_EQ(s.knobs_enabled, 1);
+        snprintf(cfg, sizeof(cfg), "[input]\nknobs = on\nknobs = %s\n", no[i]);
+        CHECK_EQ(parse(cfg, &s, &r), UOS_CFG_OK);
+        CHECK_EQ(s.knobs_enabled, 0);
+    }
+    CHECK_EQ(parse("[input]\nknobs = maybe\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.bad, 1u);
+    CHECK_EQ(s.knobs_enabled, 0);
+    CHECK_EQ(parse("[input]\nbuttons = off\nkeyboard = on\nknobs = on\n", &s, &r), UOS_CFG_OK);
+    CHECK_EQ(r.keys, 3u);
+    CHECK_EQ(r.bad + r.unknown, 0u);
+    CHECK_EQ(s.buttons_enabled, 0);
+    CHECK_EQ(s.keyboard, UOS_KBD_ON);
+    CHECK_EQ(s.knobs_enabled, 1);
 }
 
 TEST(setting_names)
@@ -393,6 +424,7 @@ TEST(shipped_card_keeps_watchdog_off)
     CHECK_EQ(s.hwdog_timeout_ms, 8000u);
     CHECK_EQ(s.buttons_enabled, 1);
     CHECK_EQ(s.keyboard, UOS_KBD_AUTO);
+    CHECK_EQ(s.knobs_enabled, 0);
     CHECK_EQ(s.sound_enabled, 0);
     CHECK_EQ(s.fan_enabled, 0);
     CHECK_EQ(s.volume, 80u);

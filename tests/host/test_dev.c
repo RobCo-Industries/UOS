@@ -337,6 +337,33 @@ TEST(cfg_refused_mask_is_a_parameter)
     CHECK_EQ(free_uos, 10);
 }
 
+TEST(cfg_knob_pins_refused_with_the_knobs_on)
+{
+    static const unsigned knobs[] = { 16, 19, 23, 24 };
+    const uint32_t on = DV_REFUSED_UOS | DV_PINS_KNOBS;
+    char buf[128];
+    unsigned i;
+    unsigned free_on = 0;
+
+    for (i = 0; i < 4; i++) {
+        snprintf(buf, sizeof(buf), "[device P]\ntype = relay\ngpio = %u\n", knobs[i]);
+        CHECK_EQ(dv_cfg_parse_pins(buf, strlen(buf), on, &g_set, &g_res), DV_OK);
+        CHECK_EQ(g_res.loaded, 0);
+        CHECK_EQ(g_res.errs[0].code, DV_ERR_PINUSED);
+        CHECK_EQ(dv_cfg_parse_pins(buf, strlen(buf), DV_REFUSED_UOS, &g_set, &g_res), DV_OK);
+        CHECK_EQ(g_res.loaded, 1);
+    }
+    snprintf(buf, sizeof(buf), "[device P]\ntype = relay\ngpio = 12\n");
+    CHECK_EQ(dv_cfg_parse_pins(buf, strlen(buf), on, &g_set, &g_res), DV_OK);
+    CHECK_EQ(g_res.loaded, 1);
+    CHECK_EQ(dv_cfg_parse_pins(buf, strlen(buf), DV_REFUSED_UOS, &g_set, &g_res), DV_OK);
+    CHECK_EQ(g_res.loaded, 1);
+    for (i = 0; i < 64; i++) {
+        free_on += !dv_pin_refused_in(on, i);
+    }
+    CHECK_EQ(free_on, 6);
+}
+
 TEST(cfg_warns_active_high_output_on_reset_pullup)
 {
     char buf[128];
