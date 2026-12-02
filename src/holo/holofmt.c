@@ -132,8 +132,9 @@ int hf_open(hf_tape_t *t, const void *image, uint32_t size)
     if (size > HF_TAPE_MAX) {
         return HF_E_TOOBIG;
     }
-    /* rimg steps 1 to 3 from the library. Data tapes have no slot, so the
-     * library always stops them at step 4: steps 4 and 5 follow here. */
+    /* rimg steps 1 to 5 from the library. It knows data items, so it may
+     * return RIMG_OK. map_rimg() maps every code past step 3 to HF_OK, and
+     * UOS runs its own steps 4 and 5 here. */
     rc = map_rimg(rimg_check_header(img, size, &expect));
     if (rc != HF_OK) {
         return rc;
