@@ -9,7 +9,7 @@
 #include "rc_test.h"
 
 /* Room for the largest item plus slack for "one over" cases. */
-static uint8_t img[HI_TEXT_FILE_MAX + 64];
+static uint8_t img[HI_FILE_MAX + 64];
 static uint32_t img_size;
 static hi_text_t txt;
 static hi_label_t lab;
@@ -39,8 +39,12 @@ static void reseal(void)
     wr32(OFF_CRC, rimg_crc(img, img_size));
 }
 
-/* A sealed data item of `kind` with `title` and the `len` bytes of `pl`. */
-static void build(uint32_t kind, const char *title, const void *pl, uint32_t len)
+/*
+ * A sealed data item of `kind` with `title` and the `len` bytes of `pl`,
+ * the payload at `off`, then `tail` zero bytes.
+ */
+static void build_at(uint32_t kind, const char *title, const void *pl, uint32_t len,
+                     uint32_t off, uint32_t tail)
 {
     memset(img, 0, sizeof(img));
     wr32(0, RIMG_DATA_STUB);
@@ -52,13 +56,19 @@ static void build(uint32_t kind, const char *title, const void *pl, uint32_t len
     wr32(OFF_KIND, kind);
     memcpy(img + H(0x2c), "TEST", 4);
     memcpy(img + RIMG_META_OFFSET, title, strlen(title));
-    wr32(D(0), PL);
+    wr32(D(0), off);
     wr32(D(4), len);
-    memcpy(img + PL, pl, len);
-    img_size = PL + len;
+    memcpy(img + off, pl, len);
+    img_size = off + len + tail;
     wr32(OFF_FSIZE, img_size);
     wr32(OFF_MSIZE, img_size);
     reseal();
+}
+
+/* A sealed data item of `kind` with `title` and the `len` bytes of `pl`. */
+static void build(uint32_t kind, const char *title, const void *pl, uint32_t len)
+{
+    build_at(kind, title, pl, len, PL, 0);
 }
 
 static const char body[] = "Day 1. The vault door stuck again.\n";
@@ -123,6 +133,40 @@ TEST(text_largest_and_one_byte)
     CHECK_EQ(txt.len, 1);
 }
 
+TEST(text_largest_at_a_later_offset)
+{
+    static char big[RIMG_TEXT_MAX + 1];
+
+    memset(big, 'x', sizeof(big));
+    build_at(RIMG_HOLO_TEXT, "Big", big, RIMG_TEXT_MAX, PL + 4, 0);
+    CHECK_EQ(open_text(), HI_OK);
+    CHECK_EQ(txt.len, RIMG_TEXT_MAX);
+    CHECK(txt.text == (const char *)img + PL + 4);
+
+    /* Bytes may follow the payload. */
+    build_at(RIMG_HOLO_TEXT, "Tail", big, RIMG_TEXT_MAX, PL, 16);
+    CHECK_EQ(open_text(), HI_OK);
+
+    build(RIMG_HOLO_TEXT, "Over", big, RIMG_TEXT_MAX + 1);
+    CHECK_EQ(open_text(), HI_E_PAYLOAD);
+}
+
+TEST(file_limit)
+{
+    static char big[RIMG_TEXT_MAX];
+
+    memset(big, 'x', sizeof(big));
+    /* A file of exactly HI_FILE_MAX bytes passes the size step. */
+    build_at(RIMG_HOLO_TEXT, "Max", big, RIMG_TEXT_MAX, PL, HI_FILE_MAX - PL - RIMG_TEXT_MAX);
+    CHECK_EQ(img_size, 65536);
+    CHECK_EQ(open_text(), HI_OK);
+    build_at(RIMG_HOLO_TEXT, "Max", big, RIMG_TEXT_MAX, PL,
+             HI_FILE_MAX + 1 - PL - RIMG_TEXT_MAX);
+    CHECK_EQ(img_size, 65537);
+    CHECK_EQ(open_text(), HI_E_TOOBIG);
+    CHECK_EQ(open_label(), HI_E_TOOBIG);
+}
+
 TEST(text_empty_title)
 {
     build(RIMG_HOLO_TEXT, "", body, sizeof(body) - 1);
@@ -139,7 +183,7 @@ TEST(text_bytes_are_not_checked)
 TEST(text_size)
 {
     build_text();
-    CHECK_EQ(hi_text_open(img, HI_TEXT_FILE_MAX + 1, &txt), HI_E_TOOBIG);
+    CHECK_EQ(hi_text_open(img, HI_FILE_MAX + 1, &txt), HI_E_TOOBIG);
     CHECK_EQ(hi_text_open(img, HI_FILE_MIN - 1, &txt), HI_E_SHORT);
     CHECK_EQ(hi_text_open(img, 0, &txt), HI_E_SHORT);
 }
@@ -411,7 +455,7 @@ TEST(label_sizes)
     memcpy(ini, "version = 1\n[items]\n1 = A.HTP\n", 30);
     ini[RIMG_LABEL_MAX] = 0;
     build_label(ini);
-    CHECK_EQ(img_size, HI_LABEL_FILE_MAX);
+    CHECK_EQ(img_size, PL + RIMG_LABEL_MAX);
     CHECK_EQ(open_label(), HI_OK);
     CHECK_EQ(lab.damaged, 0);
     CHECK_EQ(lab.count, 1);
@@ -420,8 +464,8 @@ TEST(label_sizes)
     ini[RIMG_LABEL_MAX] = '#';
     ini[RIMG_LABEL_MAX + 1] = 0;
     build_label(ini);
-    CHECK_EQ(img_size, HI_LABEL_FILE_MAX + 1);
-    CHECK_EQ(open_label(), HI_E_TOOBIG);
+    CHECK_EQ(img_size, PL + RIMG_LABEL_MAX + 1);
+    CHECK_EQ(open_label(), HI_E_PAYLOAD);
 }
 
 TEST(label_kind_and_steps)

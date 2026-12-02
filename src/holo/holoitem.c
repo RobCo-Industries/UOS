@@ -98,16 +98,15 @@ static int title_ok(const uint8_t *f)
  * The checks both kinds share. On HI_OK sets *pl and *plen to the payload
  * and copies the title.
  */
-static int item_open(const void *file, size_t size, size_t max, uint32_t kind,
-                     uint32_t pl_max, char title[HI_TITLE_MAX + 1],
-                     const uint8_t **pl, uint32_t *plen)
+static int item_open(const void *file, size_t size, uint32_t kind, uint32_t pl_max,
+                     char title[HI_TITLE_MAX + 1], const uint8_t **pl, uint32_t *plen)
 {
     const rimg_expect_t expect = { RIMG_MAGIC_ROBCO78, 0, 0, 0, (uint32_t)size };
     const uint8_t *img = file;
     uint32_t off, len;
     int rc;
 
-    if (size > max) {
+    if (size > HI_FILE_MAX) {
         return HI_E_TOOBIG;
     }
     if (size < HI_FILE_MIN) {
@@ -123,8 +122,8 @@ static int item_open(const void *file, size_t size, size_t max, uint32_t kind,
     if (rd16(img + RIMG_DATA_OFFSET + 8) != 0) {
         return HI_E_FORMAT;
     }
-    /* rimg step 4 put the payload inside the file; the size check above
-     * already bounds it, so this guards the kind's range alone. */
+    /* rimg step 4 put the payload inside the file; this checks the kind's
+     * range, 1 to pl_max bytes. */
     off = rd32(img + RIMG_DATA_OFFSET);
     len = rd32(img + RIMG_DATA_OFFSET + 4);
     if (len < 1 || len > pl_max || off > size || len > size - off) {
@@ -148,8 +147,7 @@ int hi_text_open(const void *file, size_t size, hi_text_t *out)
     if (file == NULL || out == NULL) {
         return HI_E_ARG;
     }
-    rc = item_open(file, size, HI_TEXT_FILE_MAX, RIMG_HOLO_TEXT, RIMG_TEXT_MAX, t.title, &pl,
-                   &t.len);
+    rc = item_open(file, size, RIMG_HOLO_TEXT, RIMG_TEXT_MAX, t.title, &pl, &t.len);
     if (rc != HI_OK) {
         return rc;
     }
@@ -245,8 +243,7 @@ int hi_label_open(const void *file, size_t size, hi_label_t *out)
         return HI_E_ARG;
     }
     k_memset(&l, 0, sizeof(l));
-    rc = item_open(file, size, HI_LABEL_FILE_MAX, RIMG_HOLO_LABEL, RIMG_LABEL_MAX, l.title,
-                   &pl, &plen);
+    rc = item_open(file, size, RIMG_HOLO_LABEL, RIMG_LABEL_MAX, l.title, &pl, &plen);
     if (rc != HI_OK) {
         return rc;
     }
