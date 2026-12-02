@@ -107,7 +107,7 @@ def agent_tramp(path):
     with open(payload, "wb") as f:
         f.write(TRAMPOLINE)
     subprocess.run(["python3", RIMG, "pack", payload, "-o", path, "--magic", "BOOT",
-                    "--subtype", "4", "--load-addr", f"{AGENT_SLOT:#x}", "--abi-version", "2.0",
+                    "--subtype", "4", "--load-addr", f"{AGENT_SLOT:#x}", "--abi-version", "1.0",
                     "--name", "TRAMP"],
                    check=True, capture_output=True, env=minimal_env())
     return path

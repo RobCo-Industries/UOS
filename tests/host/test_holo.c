@@ -221,12 +221,13 @@ TEST(meta_title)
 TEST(archive_header)
 {
     build_n(1, 0);
+    /* The library refuses a ROBCO78 file under 0x140 bytes at step 3. */
     set_size(PL + 7);
     reseal();
-    CHECK_EQ(open_img(), HF_E_ARCSHORT);
+    CHECK_EQ(open_img(), HF_E_SIZE);
     set_size(PL);
     reseal();
-    CHECK_EQ(open_img(), HF_E_ARCSHORT);
+    CHECK_EQ(open_img(), HF_E_SIZE);
 
     build_n(2, 5);
     img[PL + 3] = 'X';

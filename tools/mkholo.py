@@ -248,7 +248,10 @@ def validate(rimg, data):
     if (h["hdr_version"] != 1 or h["hdr_size"] != rimg.HDR_SIZE
             or h["flags"] != rimg.FLAG_META or h["reserved"] != 0):
         raise TapeError("version", "unsupported tape header")
-    if h["file_size"] != size or size < PAYLOAD_OFFSET:
+    # rimg step 3: the library wants a data item to hold its 32-byte data
+    # block, so it refuses one under 0x140 bytes here.
+    min_size = rimg.DATA_END if h["subtype"] in rimg.DATA_KINDS.values() else PAYLOAD_OFFSET
+    if h["file_size"] != size or size < min_size:
         raise TapeError("size", "tape size does not match the file")
     if h["subtype"] != SUBTYPE_DATA:
         raise TapeError("subtype", "not a data tape")

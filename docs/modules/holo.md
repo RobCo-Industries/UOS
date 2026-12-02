@@ -71,6 +71,8 @@ Bodies are plain ASCII with LF or CR LF line ends. The validator does not check 
 | `HF_TAPE_MAX` | 2098728 bytes: `0x120 + 8 + 32 × 40 + 32 × 65536` |
 | `HF_TAPES_MAX` | 32 tapes in the reader's list |
 
+The smallest tape is `0x140` bytes, 320. The library refuses a smaller `ROBCO78` file at rimg step 3 with `HF_E_SIZE`.
+
 The caller reads a whole tape into one buffer before it calls `hf_open()`. To read any valid tape, it needs `HF_TAPE_MAX` bytes from the kernel allocator. A larger file is refused with `HF_E_TOOBIG`.
 
 ## Validation
@@ -84,13 +86,13 @@ The caller reads a whole tape into one buffer before it calls `hf_open()`. To re
 | `HF_E_IO` | `io` | fewer than `0x60` bytes, through `rimg_check_header()` |
 | `HF_E_MAGIC` | `magic` | rimg step 1, magic `ROBCO78` only |
 | `HF_E_VERSION` | `version` | rimg step 2 |
-| `HF_E_SIZE` | `size` | rimg step 3, `file_size` equals the bytes read |
+| `HF_E_SIZE` | `size` | rimg step 3, `file_size` equals the bytes read and is at least `0x140` |
 | `HF_E_SUBTYPE` | `subtype` | subtype is not 2 |
 | `HF_E_BOUNDS` | `bounds` | `load_addr` is not 0 or `mem_size` is not `file_size` |
 | `HF_E_ABI` | `abi` | ABI major is not 1 |
 | `HF_E_CRC` | `crc` | CRC, through `rimg_crc()` |
 | `HF_E_TITLE` | `title` | META title |
-| `HF_E_ARCSHORT` | `arcshort` | payload shorter than 8 bytes |
+| `HF_E_ARCSHORT` | `arcshort` | payload shorter than 8 bytes. The library's size rule at step 3 refuses such a tape first. |
 | `HF_E_ARCMAGIC` | `arcmagic` | archive magic |
 | `HF_E_ARCVER` | `arcver` | archive version |
 | `HF_E_COUNT` | `count` | count not 1 to 32 |
