@@ -19,7 +19,7 @@ Nothing in UOS is validated on real hardware. What follows is how it behaves in 
 | `/UOS/HOME/<home>/` | One folder per user | When the user works |
 | `/UOS/HOME/<home>/TERMINAL.CFG` | A user's menu, see [Menus](#menus) | At each login of that user |
 | `/UOS/WORDS/W04.TXT` to `W12.TXT` | Word lists of the password game | Each time a game starts |
-| `/UOS/HOLO/*.HTP` | Holotapes | Each time the reader opens |
+| `/UOS/HOLO/NAME/*.HTP`, `/UOS/HOLO/*.HTP` | Holotapes: tape folders and loose items | Each time the reader opens or lists a tape |
 | `/UOS/SYS/HELP/*.HLP` | The text of `HELP` | Each time `HELP` runs |
 
 The card holds only what a terminal reads. The sources of the sample holotapes live in `tools/holotapes/`, and the default users in `tools/default_users.ini`.
@@ -257,14 +257,14 @@ A missing `DEVICES.CFG` loads no device and is not an error.
 
 ## Holotapes
 
-A holotape is a `.HTP` file in `/UOS/HOLO`, which users see as `SYS$HOLO`. Every user may read them. Only a `SYSTEM` user may add one from the terminal.
+A holotape is a folder in `/UOS/HOLO`, which users see as `SYS$HOLO`. It holds one `.HTP` text item per entry and a label, `TAPE.HTP`, with the tape's title and the order of the entries. A loose `.HTP` file right in `/UOS/HOLO` is a tape of one entry. Every user may read them. Only a `SYSTEM` user may add one from the terminal. Tapes of the older one-file format do not read: they show as damaged. Rebuild them with the tool.
 
-- The reader lists the first 32 tapes, by file name, with their titles.
-- A tape name is 1 to 8 of `A-Z 0-9 $ _ -`, then `.HTP`.
-- A tape holds 1 to 32 entries. An entry is at most 65536 bytes of text, its name at most 31 characters. A tape title is at most 63 characters.
-- A tape up to 2 MiB loads. UOS reads it whole into memory each time it opens.
+- The reader lists the first 32 tapes, by name, with their titles. A folder comes before a loose file of the same name.
+- A tape folder name is 1 to 8 of `A-Z 0-9 _ -`. A folder of another name does not show.
+- The reader looks at the first 64 `.HTP` files of a tape and lists 32 entries. An entry is at most 32768 bytes of text, a title at most 63 characters.
+- UOS reads one entry into memory when it opens, never the whole tape.
 
-Build a tape from a folder of `.TXT` files, in one of two forms. Without an `ORDER.TXT` file, the first line of each file is the entry's name, the rest is its text, and files go in name order. With an `ORDER.TXT` file, each of its lines reads `FILE.TXT Entry name` and gives the order and the name, and the whole `.TXT` file is the entry's text: do not repeat the name on its first line. `ORDER.TXT` must list every `.TXT` file. The tool needs RobCo-Core's `tools/rimg.py`. It uses `--rimg PATH` if you give it. Otherwise it uses `$ROBCO_CORE/tools/rimg.py` if `ROBCO_CORE` is set. An empty `ROBCO_CORE` counts as not set. Otherwise it uses `external/robco-core/tools/rimg.py` in the UOS checkout it runs from. It never swaps a path you gave for another file: a `--rimg` path or a `ROBCO_CORE` folder without `rimg.py` stops the tool with exit code 3. It also stops with exit code 3 when it finds no `rimg.py` at all. The sources of the sample tapes are in `tools/holotapes/`:
+Build a tape from a folder of `.TXT` files, in one of two forms. Without an `ORDER.TXT` file, the first line of each file is the entry's title, the rest is its text, and files go in name order. With an `ORDER.TXT` file, each of its lines reads `FILE.TXT Entry title` and gives the order and the title, and the whole `.TXT` file is the entry's text: do not repeat the title on its first line. `ORDER.TXT` must list every `.TXT` file. The tool needs RobCo-Core's `tools/rimg.py`. It uses `--rimg PATH` if you give it. Otherwise it uses `$ROBCO_CORE/tools/rimg.py` if `ROBCO_CORE` is set. An empty `ROBCO_CORE` counts as not set. Otherwise it uses `external/robco-core/tools/rimg.py` in the UOS checkout it runs from. It never swaps a path you gave for another file: a `--rimg` path or a `ROBCO_CORE` folder without `rimg.py` stops the tool with exit code 3. It also stops with exit code 3 when it finds no `rimg.py` at all. The sources of the sample tapes are in `tools/holotapes/`:
 
 ```
 $ python3 tools/mkholo.py build --title "The rake with the longer handle" --out STORY tools/holotapes/STORY
@@ -281,7 +281,7 @@ card/UOS/HOLO/STORY: ok
 card/UOS/HOLO/TECHLOG: ok
 ```
 
-`tests/tools/test_mkholo.py` checks that the tool and the reader in UOS agree. The format is in [holo](modules/holo.md#file-layout).
+Copy the output folder into `/UOS/HOLO`. `tests/tools/test_mkholo.py` checks that the tool and the reader in UOS agree. The format is in [holo](modules/holo.md#the-files).
 
 ## Word lists
 
@@ -499,7 +499,9 @@ In the menu and the holotape reader:
 | `No menu entry for this user in TERMINAL.CFG` | The root menu file parses, but every valid entry needs a privilege the user lacks. The user can only log out. |
 | `TERMINAL.CFG: E errors, first: <error> (line L)` with no entry | The root menu file parses, but every entry is bad. Fix the entry at line L. The user can only log out. |
 | `No menu entry in TERMINAL.CFG` | The root menu file parses, but holds no entry. The user can only log out. |
-| `No holotape NAME.HTP` | A holotape entry names a tape that is not in `SYS$HOLO` |
+| `No holotape NAME` | A holotape entry names a tape that is neither a folder nor a loose file in `SYS$HOLO` |
+| `(LABEL DAMAGED)` after a tape's name | Its `TAPE.HTP` fails its checks. The tape still opens, entries in name order. Run `tools/mkholo.py check` on it. |
+| `NOT FOR THIS TERMINAL` in place of an entry title | The item is of a kind a terminal does not read, such as audio |
 | `This card has no holotape folder, SYS$HOLO.` | No `/UOS/HOLO` |
 | `DAMAGED:` and a reason, in place of a title | The tape fails its checks. Run `tools/mkholo.py check` on it. |
 | `Holotapes in SYS$HOLO: N, first 32 shown` | More than 32 tapes |

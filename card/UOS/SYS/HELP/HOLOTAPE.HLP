@@ -1,9 +1,11 @@
 HOLOTAPE [tape]
 
-Opens the holotape reader on the tapes in SYS$HOLO:. With a tape name,
-the reader opens that tape. A tape name is 1 to 8 letters,
-digits, $, _ or -, then nothing or .HTP; any other name gives
-%UOS-E-IVSPEC. BACK on the list of tapes closes the reader.
+Opens the holotape reader on the tapes in SYS$HOLO:. A tape is a
+folder of text entries, or one loose .HTP file. With a tape name,
+the reader opens that tape: the folder first, then the loose file.
+A tape name is 1 to 8 letters, digits, $, _ or -, then nothing or
+.HTP; any other name gives %UOS-E-IVSPEC. BACK on the list of tapes
+closes the reader.
 
 Example:
   HOLOTAPE STORY

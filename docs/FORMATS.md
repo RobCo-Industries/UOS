@@ -11,7 +11,7 @@ UOS reads its files from the `/UOS` folder of the card. This page lists every fo
 | `/UOS/DEVICES.CFG` | INI | `src/dev/devcfg.c` | [dev](modules/dev.md#file-format), [expander pins](modules/dev.md#expander-pins) |
 | `/UOS/HOME/<user>/TERMINAL.CFG` and other `.CFG` menus | INI | `src/tui/tuicfg.c` | [tui](modules/tui.md#terminalcfg) |
 | `/UOS/WORDS/Wnn.TXT` | text, one word per line | `src/hack/hack.c` | [hack](modules/hack.md#word-list-format) |
-| `/UOS/HOLO/*.HTP` | sealed rimg with an HTXT archive | `src/holo/holofmt.c` | [holo](modules/holo.md#file-layout) |
+| `/UOS/HOLO/NAME/*.HTP`, `/UOS/HOLO/*.HTP` | tape folders of text items with a label, and loose text items | `src/holo/holoitem.c` | [holo](modules/holo.md#the-files) |
 | `/UOS/SYS/HELP/*.HLP` | plain text | `src/shell/shcmds.c` | [below](#help-files) |
 
 The INI files use the RobCo-Core INI reader. Comments start with `;` or `#`. LF and CR LF line ends both work. `DEVICES.CFG` and `TERMINAL.CFG` go through `ini_parse_sections()`, which also reports each section header, so a section with no keys or a repeated section is a counted error.
@@ -141,7 +141,7 @@ As built:
 - Every file the menu names, sub-menus, the header and `text` targets, is read from the home with the user's rights, up to 64 KiB.
 - `command` targets run as the user, with the user's privileges, as typed at the `$` prompt.
 - `device` targets go to the device service with the user's privileges. The device's own mask applies.
-- `holotape` targets name a tape in `SYS$HOLO`: 1 to 8 of `A-Z 0-9 $ _ -`, then nothing or `.HTP`. A name with no type means `.HTP`.
+- `holotape` targets name a tape in `SYS$HOLO`: 1 to 8 of `A-Z 0-9 $ _ -`, then nothing or `.HTP`. UOS looks for the tape folder of that name first, then for the loose file `NAME.HTP`.
 - On the default card only OPER has a menu.
 
 ## Word lists
@@ -150,7 +150,7 @@ As built:
 
 ## Holotapes
 
-`/UOS/HOLO/*.HTP`: a sealed rimg of subtype 2, data, with an HTXT archive of up to 32 text files as its payload. `tools/mkholo.py` builds a tape from a folder of text files. The sources of the sample tapes are in `tools/holotapes`, outside the card. Layout: [holo](modules/holo.md#file-layout).
+A tape is a folder `/UOS/HOLO/NAME` that holds text items, kind 4 data items `ITEM.HTP`, and a label `TAPE.HTP`, kind 5, with the tape's title and the order of the items. A loose `.HTP` file right inside `/UOS/HOLO` is a tape of one text item. Both kinds are in RobCo-Core `docs/spec/IMAGE_FORMAT.md`. A file of the older archive format, kind 2, is a damaged tape. `tools/mkholo.py` builds a tape folder from a folder of text files. The sources of the sample tapes are in `tools/holotapes`, outside the card. Details: [holo](modules/holo.md#what-a-tape-is).
 
 ## Help files
 

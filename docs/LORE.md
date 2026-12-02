@@ -14,7 +14,7 @@ UOS takes names and ideas from the terminals of the Fallout games. All text here
 | No network, only a serial service port | True. Networking is out of scope. The wire is the PL011 serial console. The mini UART maintenance port is a second channel in QEMU only and reaches no pin on a Pi. | [README](../README.md#out-of-scope) |
 | The service port hides a password | Half true. UOS echoes one star per character. A password typed on the serial port still arrives as text, so anyone who reads both directions of the cable reads it. | [session](modules/session.md#secrets) |
 | Messages name facility, severity and code | True: `%UOS-E-NOPRIV, not enough privilege for this operation` | [COMMANDS](COMMANDS.md#how-commands-read) |
-| Holotapes cannot hold a backup | True. A holotape is a read-only text archive. | [ADMIN_GUIDE](ADMIN_GUIDE.md#holotapes) |
+| Holotapes cannot hold a backup | True. A holotape is a read-only folder of texts. | [ADMIN_GUIDE](ADMIN_GUIDE.md#holotapes) |
 | A memory dump hides the password, and a likeness count guides the guess | The password game: it logs in one chosen account, `GUEST` by default | [USER_MANUAL](USER_MANUAL.md#the-password-game) |
 | An internal mail system | No `MAIL` command. It was removed. | [CHANGELOG](../CHANGELOG.md) |
 | Uptime of 200 years, 256 KB of RAM, a Model 4000 | Fiction. UOS is built for Raspberry Pi boards and runs in QEMU on raspi0, raspi1ap, raspi2b and raspi3b. | [README](../README.md#status) |
