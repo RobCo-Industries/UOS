@@ -363,6 +363,18 @@ def test_check_refuses_a_missing_name(tmp_path):
     assert r.returncode == 1 and "the label names B.HTP, which is not in the tape" in r.stdout
 
 
+def test_check_of_a_missing_folder_is_an_io_error(tmp_path):
+    build(tmp_path, {"A.TXT": "T\nbody"})
+    missing = str(tmp_path / "NOPE")
+    r = run("check", "--rimg", RIMG, missing)
+    assert r.returncode == mkholo.EX_IO, (r.returncode, r.stdout, r.stderr)
+    assert r.stderr == f"mkholo: error: {missing}: not a folder\n"
+    # A missing folder beside a good tape: the good one is still checked.
+    good = str(tmp_path / "T")
+    r = run("check", "--rimg", RIMG, missing, good)
+    assert r.returncode == mkholo.EX_IO and f"{good}: ok" in r.stdout
+
+
 def test_check_refuses_a_wrong_kind(tmp_path):
     build(tmp_path, {"A.TXT": "T\nbody"})
     os.rename(tmp_path / "T" / "TAPE.HTP", tmp_path / "T" / "L.HTP")

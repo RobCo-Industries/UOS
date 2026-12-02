@@ -471,16 +471,22 @@ def main(argv=None):
                 print(f"{i:02d}  {name}  {t}  ({size} bytes)")
         else:
             rc = EX_OK
+            # A missing folder is an I/O error, as for build and list. It
+            # wins over an invalid tape, and the other folders are still
+            # checked.
+            missing = False
             for path in args.tapes:
+                if not os.path.isdir(path):
+                    print(f"mkholo: error: {path}: not a folder", file=sys.stderr)
+                    missing = True
+                    continue
                 try:
-                    if not os.path.isdir(path):
-                        raise TapeError("folder", f"{path}: not a folder")
                     check_folder(rimg, path)
                     print(f"{path}: ok")
                 except TapeError as e:
                     print(str(e))
                     rc = EX_BAD
-            return rc
+            return EX_IO if missing else rc
     except BadInput as e:
         print(f"mkholo: error: {e}", file=sys.stderr)
         return EX_BAD
