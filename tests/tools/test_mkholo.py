@@ -307,6 +307,17 @@ def test_c_and_python_agree_on_crafted_errors(tmp_path, rimg):
     assert holocheck(paths) == names
 
 
+def test_c_and_python_agree_on_a_tape_under_0x140(tmp_path, rimg):
+    """The library refuses a data item under 0x140 bytes at step 3: size, not arcshort."""
+    data = mkholo.seal(rimg, "A tape", b"T", b"HTXT\x01\x00\x01")
+    assert len(data) == 0x127
+    with pytest.raises(mkholo.TapeError) as e:
+        mkholo.validate(rimg, data)
+    p = tmp_path / "SHORT.HTP"
+    p.write_bytes(data)
+    assert holocheck([str(p)]) == [e.value.name] == ["size"]
+
+
 @pytest.mark.parametrize("tape", sorted(SAMPLES))
 def test_shipped_tapes_match_sources(tmp_path, tape, rimg):
     shipped = os.path.join(CARD, f"{tape}.HTP")
