@@ -64,6 +64,14 @@ typedef struct hi_text {
  */
 int hi_text_open(const void *file, size_t size, hi_text_t *out);
 
+/*
+ * The kind of an item, for a listing. Checks the size as hi_text_open()
+ * does, then rimg validation steps 1 to 3 alone: magic, header version,
+ * file size. On HI_OK sets *kind to the header subtype, 0 to 255 or more.
+ * The steps that follow are for an item the device opens.
+ */
+int hi_kind(const void *file, size_t size, uint32_t *kind);
+
 /* A checked label. Holds copies: the file may go once this returns. */
 typedef struct hi_label {
     char title[HI_TITLE_MAX + 1];

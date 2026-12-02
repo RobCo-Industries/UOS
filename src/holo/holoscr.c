@@ -291,7 +291,7 @@ static void scan_step(void *arg)
     if (ti->folder) {
         rc = read_file(ti->file, HS_LABEL_FILE, &buf, &len, &us);
         if (rc == VFS_OK) {
-            hrc = hi_label_open(buf, len, &hs.label);
+            hrc = hs_label_open(buf, len, &hs.label);
         }
         hs_folder_label(ti, rc, hrc, rc == VFS_OK && hrc == HI_OK ? &hs.label : NULL);
         UOS_MARK("holo op=tape i=%u file=%s kind=folder label=%s result=%s bytes=%u us=%u "

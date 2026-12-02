@@ -74,6 +74,13 @@ int hs_tape_of(const vfs_entry_t *e, hf_tape_info_t *out);
  */
 void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t *l);
 
+/*
+ * Opens a folder's TAPE.HTP as a label. Learns the kind with hi_kind()
+ * first: a file of another kind, known or not, gives HI_E_KIND. A kind 5
+ * file gives what hi_label_open() gives. The result feeds hs_folder_label().
+ */
+int hs_label_open(const void *file, size_t size, hi_label_t *out);
+
 /* "ok", "none", "damaged", or "unchecked" for a folder the scan could not read. */
 const char *hs_label_name(const hf_tape_info_t *t);
 
@@ -82,10 +89,11 @@ const char *hs_label_name(const hf_tape_info_t *t);
 
 /*
  * One file of a tape folder after the listing read it: `read_rc`, and the
- * file's bytes when it worked. A text item gets its title. A file of
- * another kind gets its header kind. A file that fails before its kind is
- * known counts as kind 4, damaged, except TAPE.HTP, which counts as the
- * label, kind 5. A read that fails for another reason leaves it
+ * file's bytes when it worked. hi_kind() gives the header kind, so steps
+ * 1 to 3 alone. A text item then gets the full check and its title. A file
+ * of another kind, known or not, gets its kind and HI_E_KIND. A file that
+ * fails before its kind is known counts as kind 4, damaged, except
+ * TAPE.HTP, which counts as the label, kind 5. A read that fails for another reason leaves it
  * HF_UNCHECKED, kind 4.
  */
 void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *data,

@@ -167,6 +167,42 @@ TEST(file_limit)
     CHECK_EQ(open_label(), HI_E_TOOBIG);
 }
 
+TEST(kind_of_any_header)
+{
+    static const uint32_t kinds[] = { 0, 1, 2, 3, 4, 5, 6, 9, 255 };
+    uint32_t i, k;
+
+    for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+        build(kinds[i], "Any", body, sizeof(body) - 1);
+        k = 77;
+        CHECK_EQ(hi_kind(img, img_size, &k), HI_OK);
+        CHECK_EQ(k, kinds[i]);
+    }
+}
+
+TEST(kind_of_a_bad_header)
+{
+    uint32_t k;
+
+    CHECK_EQ(hi_kind(NULL, 0, &k), HI_E_ARG);
+    build_text();
+    CHECK_EQ(hi_kind(img, HI_FILE_MIN - 1, &k), HI_E_SHORT);
+    CHECK_EQ(hi_kind(img, HI_FILE_MAX + 1, &k), HI_E_TOOBIG);
+    img[RIMG_HDR_OFFSET] ^= 1;
+    CHECK_EQ(hi_kind(img, img_size, &k), HI_E_MAGIC);
+    CHECK_EQ(hi_text_open(img, img_size, &txt), HI_E_MAGIC);
+    build_text();
+    wr16(H(0x08), 2);
+    reseal();
+    CHECK_EQ(hi_kind(img, img_size, &k), HI_E_VERSION);
+    CHECK_EQ(hi_text_open(img, img_size, &txt), HI_E_VERSION);
+    /* Steps 4 to 6 are for an item the device opens. */
+    build(9, "Later", body, sizeof(body) - 1);
+    img[img_size - 1] ^= 1;
+    CHECK_EQ(hi_kind(img, img_size, &k), HI_OK);
+    CHECK_EQ(k, 9);
+}
+
 TEST(text_empty_title)
 {
     build(RIMG_HOLO_TEXT, "", body, sizeof(body) - 1);

@@ -156,6 +156,30 @@ int hi_text_open(const void *file, size_t size, hi_text_t *out)
     return HI_OK;
 }
 
+int hi_kind(const void *file, size_t size, uint32_t *kind)
+{
+    const rimg_expect_t expect = { RIMG_MAGIC_ROBCO78, 0, 0, 0, (uint32_t)size };
+    int rc;
+
+    if (file == NULL || kind == NULL) {
+        return HI_E_ARG;
+    }
+    if (size > HI_FILE_MAX) {
+        return HI_E_TOOBIG;
+    }
+    if (size < HI_FILE_MIN) {
+        return HI_E_SHORT;
+    }
+    /* rimg_check_header() runs steps 1 to 5 in order. A failure at step 4
+     * or 5 means steps 1 to 3 passed: a later kind fails at step 4. */
+    rc = rimg_check_header(file, size, &expect);
+    if (rc != RIMG_OK && rc != RIMG_E_BOUNDS && rc != RIMG_E_ABI) {
+        return map_rimg(rc);
+    }
+    *kind = rd32((const uint8_t *)file + RIMG_HDR_OFFSET + 0x28);
+    return HI_OK;
+}
+
 /* A label file name, by the spec's rule: 1 to 8 name characters, then ".HTP". */
 static int name_char(char c)
 {

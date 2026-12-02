@@ -285,18 +285,50 @@ TEST(label_file_of_another_kind)
     CHECK_EQ(it.kind, RIMG_HOLO_TEXT);
     CHECK_EQ(it.err, HI_OK);
     /* Damage found before the kind is known still damages the label. */
-    file[n - 1] ^= 1;
-    rc = hi_label_open(file, n, &l);
-    CHECK_EQ(rc, HI_E_CRC);
+    file[RIMG_HDR_OFFSET] ^= 1;
+    rc = hs_label_open(file, n, &l);
+    CHECK_EQ(rc, HI_E_MAGIC);
     hs_folder_label(&t, VFS_OK, rc, NULL);
     CHECK_EQ(t.label, HF_LABEL_DAMAGED);
     /* So does a kind 5 file that fails hi_label_open(). */
     n = item(RIMG_HOLO_LABEL, "Tape");
     file[n - 1] ^= 1;
-    rc = hi_label_open(file, n, &l);
+    rc = hs_label_open(file, n, &l);
     CHECK_EQ(rc, HI_E_CRC);
     hs_folder_label(&t, VFS_OK, rc, NULL);
     CHECK_EQ(t.label, HF_LABEL_DAMAGED);
+}
+
+TEST(items_of_a_kind_the_terminal_cannot_open)
+{
+    static const uint32_t kinds[] = { 9, 0, 3 };
+    hf_tape_info_t t;
+    hf_item_info_t it;
+    hi_label_t l;
+    uint32_t i;
+    size_t n;
+
+    for (i = 0; i < 3; i++) {
+        n = item(kinds[i], "Later");
+        hs_item_of(&it, "LATER.HTP", VFS_OK, file, n);
+        CHECK_EQ(it.kind, kinds[i]);
+        CHECK_EQ(it.err, HI_E_KIND);
+    }
+    /* A TAPE.HTP of kind 9 is no label and lists as an item of another kind. */
+    n = item(9, "Later");
+    memset(&t, 0, sizeof(t));
+    strcpy(t.file, "JOURNAL");
+    t.folder = 1;
+    hs_folder_label(&t, VFS_OK, hs_label_open(file, n, &l), NULL);
+    CHECK_EQ(t.label, HF_LABEL_NONE);
+    hs_item_of(&it, "TAPE.HTP", VFS_OK, file, n);
+    CHECK_EQ(it.kind, 9);
+    CHECK_EQ(it.err, HI_E_KIND);
+    n = item(RIMG_HOLO_GAME, "Prog");
+    hs_folder_label(&t, VFS_OK, hs_label_open(file, n, &l), NULL);
+    CHECK_EQ(t.label, HF_LABEL_NONE);
+    n = item(RIMG_HOLO_LABEL, "Tape");
+    CHECK_EQ(hs_label_open(file, n, &l), HI_OK);
 }
 
 TEST(items_of_the_listing)
@@ -318,7 +350,7 @@ TEST(items_of_the_listing)
     n = item(RIMG_HOLO_LABEL, "Tape");
     hs_item_of(&it, "TAPE.HTP", VFS_OK, file, n);
     CHECK_EQ(it.kind, RIMG_HOLO_LABEL);
-    /* A damaged file counts as text, a damaged TAPE.HTP as the label. */
+    /* A damaged file keeps the kind its header gives. */
     n = item(RIMG_HOLO_TEXT, "Day one");
     file[n - 1] ^= 1;
     hs_item_of(&it, "B.HTP", VFS_OK, file, n);
@@ -326,7 +358,18 @@ TEST(items_of_the_listing)
     CHECK_EQ(it.err, HI_E_CRC);
     CHECK_STR(it.title, "");
     hs_item_of(&it, "tape.htp", VFS_OK, file, n);
+    CHECK_EQ(it.kind, 4);
+    /* With no kind known, a damaged TAPE.HTP is the label. */
+    file[RIMG_HDR_OFFSET] ^= 1;
+    hs_item_of(&it, "tape.htp", VFS_OK, file, n);
     CHECK_EQ(it.kind, RIMG_HOLO_LABEL);
+    CHECK_EQ(it.err, HI_E_MAGIC);
+    /* A bad magic is damage found before the kind is known. */
+    n = item(RIMG_HOLO_TEXT, "Day one");
+    file[RIMG_HDR_OFFSET] ^= 1;
+    hs_item_of(&it, "M.HTP", VFS_OK, file, n);
+    CHECK_EQ(it.kind, 4);
+    CHECK_EQ(it.err, HI_E_MAGIC);
     hs_item_of(&it, "C.HTP", VFS_E_TOOBIG, NULL, 0);
     CHECK_EQ(it.kind, 4);
     CHECK_EQ(it.err, HI_E_TOOBIG);

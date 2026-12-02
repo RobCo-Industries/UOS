@@ -205,6 +205,32 @@ def test_text_item_named_tape(board, uos_image, need_mtools, tmp_path):
             [("A.HTP", "Day one"), ("TAPE.HTP", "Not a label")]
 
 
+def later_kind(data, kind):
+    """A valid item with its kind changed to one this terminal has no slot for."""
+    out = bytearray(data)
+    out[RIMG.HDR_OFFSET + 0x28:RIMG.HDR_OFFSET + 0x2C] = kind.to_bytes(4, "little")
+    out[RIMG.CRC_OFFSET:RIMG.CRC_OFFSET + 4] = b"\0\0\0\0"
+    out[RIMG.CRC_OFFSET:RIMG.CRC_OFFSET + 4] = \
+        RIMG.image_crc(bytes(out), len(out)).to_bytes(4, "little")
+    return bytes(out)
+
+
+def test_item_of_a_later_kind(board, uos_image, need_mtools, tmp_path):
+    """An item of kind 9, a kind a later version may add, lists as not for this
+    terminal: steps 1 to 3 give its kind, it is not damaged."""
+    tape = {"A.HTP": text_item("Day one", b"one"),
+            "B.HTP": later_kind(text_item("Later", b"later"), 9)}
+    with alone(uos_image, board, holo_card(tmp_path, {"JOURNAL": tape})) as vm:
+        wait_ready(vm)
+        open_reader(vm)
+        answer(vm, "holo pick 0")
+        items = wait_marker(vm, "holo op=items", 1)
+        assert (items["shown"], items["other"], items["damaged"]) == ("2", "1", "0"), items
+        assert [(x["file"], x["kind"]) for x in item_list(vm)] == \
+            [("A.HTP", "4"), ("B.HTP", "9")]
+        dump_until(vm, lambda r: r[4] == "  02  NOT FOR THIS TERMINAL")
+
+
 def test_loose_item_and_a_bad_folder(board, uos_image, need_mtools, tmp_path):
     """A loose item beside the folders is a tape of one item: ENTER reads it at once
     and BACK returns to the tape list. A folder of a bad name does not show. An item

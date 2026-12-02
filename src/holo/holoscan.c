@@ -102,6 +102,17 @@ void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t
     }
 }
 
+int hs_label_open(const void *file, size_t size, hi_label_t *out)
+{
+    uint32_t kind;
+    int rc = hi_kind(file, size, &kind);
+
+    if (rc != HI_OK) {
+        return rc;
+    }
+    return kind == RIMG_HOLO_LABEL ? hi_label_open(file, size, out) : HI_E_KIND;
+}
+
 const char *hs_label_name(const hf_tape_info_t *t)
 {
     if (t->err == HF_UNCHECKED) {
@@ -132,7 +143,7 @@ void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *d
                 size_t len)
 {
     hi_text_t t;
-    const uint8_t *b = data;
+    uint32_t kind;
 
     k_memset(it, 0, sizeof(*it));
     k_snprintf(it->file, sizeof(it->file), "%s", file);
@@ -144,16 +155,19 @@ void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *d
         }
         return;
     }
+    /* Steps 1 to 3 give the kind. Only a text item gets the full check. */
+    it->err = hi_kind(data, len, &kind);
+    if (it->err != HI_OK) {
+        return;
+    }
+    it->kind = kind;
+    if (kind != RIMG_HOLO_TEXT) {
+        it->err = HI_E_KIND;
+        return;
+    }
     it->err = hi_text_open(data, len, &t);
     if (it->err == HI_OK) {
-        it->kind = RIMG_HOLO_TEXT;
         k_snprintf(it->title, sizeof(it->title), "%s", t.title);
-    } else if (it->err == HI_E_KIND) {
-        /* rimg_validate() passed: the header's kind is known. */
-        const uint8_t *k = b + RIMG_HDR_OFFSET + 0x28;
-
-        it->kind = (uint32_t)k[0] | ((uint32_t)k[1] << 8) | ((uint32_t)k[2] << 16) |
-                   ((uint32_t)k[3] << 24);
     }
 }
 
