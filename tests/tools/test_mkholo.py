@@ -250,6 +250,25 @@ def test_output_folder_with_an_older_build_is_replaced(tmp_path):
     assert files_of(tmp_path / "T") == files_of(tmp_path / "FRESH" / "T")
 
 
+def sealed_label(rimg, payload, monkeypatch):
+    """A label item with a valid CRC that `rimg.py data` would refuse to build."""
+    monkeypatch.setattr(rimg, "check_label", lambda payload: None)
+    return rimg.data_item(payload, 5, name="T", title="A tape")
+
+
+@pytest.mark.parametrize("payload, key", [
+    (b"version = 1\n\n[items]\n1 = Q.TXT\n", "1"),
+    (b"version = 1\n\n[tape]\nstart = NOPE\n\n[items]\n1 = A.HTP\n", "start"),
+    (b"version = 1\n\n[items]\n1 = A.HTP\n2 = a.htp\n", "2"),
+])
+def test_check_refuses_a_label_the_build_refuses(tmp_path, rimg, monkeypatch, payload, key):
+    assert build(tmp_path, {"A.TXT": "T\nbody"}).returncode == 0
+    (tmp_path / "T" / "TAPE.HTP").write_bytes(sealed_label(rimg, payload, monkeypatch))
+    r = run("check", "--rimg", RIMG, str(tmp_path / "T"))
+    assert r.returncode == mkholo.EX_BAD, r.stdout
+    assert f"key {key}" in r.stdout, r.stdout
+
+
 def test_output_folder_with_a_link_is_refused(tmp_path):
     outside = tmp_path / "outside"
     outside.write_bytes(b"keep me")

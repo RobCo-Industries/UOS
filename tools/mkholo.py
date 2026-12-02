@@ -340,11 +340,21 @@ def label_order(rimg, payload):
     last = {(s, k): v for s, k, v in keys}
     if last.get((b"", b"version")) != b"1":
         return []
+    # The rules of check_label() in rimg.py, with the key in the message.
+    start = last.get((b"tape", b"start"))
+    if start is not None and not rimg.item_file_name(start):
+        raise TapeError("label", f"key start of [tape] is {start!r}, which is no NAME.HTP")
     order = []
     for i in range(1, ORDER_MAX + 1):
         v = last.get((b"items", b"%d" % i))
-        if v is not None and rimg.item_file_name(v):
-            order.append(v.decode("ascii").upper())
+        if v is None:
+            continue
+        if not rimg.item_file_name(v):
+            raise TapeError("label", f"key {i} of [items] is {v!r}, which is no NAME.HTP")
+        name = v.decode("ascii").upper()
+        if name in order:
+            raise TapeError("label", f"key {i} of [items] names {name} a second time")
+        order.append(name)
     return order
 
 
@@ -380,7 +390,10 @@ def check_folder(rimg, folder, base=None):
             raise TapeError(e.name, f"{path}: {e.name}: {e}")
         if is_label:
             title = t
-            label = label_order(rimg, pl)
+            try:
+                label = label_order(rimg, pl)
+            except TapeError as e:
+                raise TapeError(e.name, f"{path}: {e}")
             if label is None:
                 raise TapeError("label", f"{path}: the label does not parse as INI text")
             present = {x.upper() for x in os.listdir(folder)} - {LABEL}
