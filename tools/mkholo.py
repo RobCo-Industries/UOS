@@ -56,8 +56,9 @@ ORDER_MAX = 31          # keys 1 to 31 of [items]
 FILE_MAX = 65536        # HI_FILE_MAX in src/holo/holoitem.h
 FILE_MIN = 0x60         # HI_FILE_MIN: the bytes rimg_validate reads
 LABEL = "TAPE.HTP"
-NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&'()-@^_`{}~")
-FOLDER_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+# A terminal lists an item whose NAME is 1 to 8 of these. A folder name too.
+NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+FOLDER_CHARS = NAME_CHARS
 
 
 class BadInput(Exception):
@@ -144,13 +145,13 @@ def tape_title(title):
 
 
 def item_name(src):
-    """START.TXT gives START.HTP. Refuses TAPE and any stem that is no 8.3 item name."""
+    """START.TXT gives START.HTP. Refuses TAPE and any stem a terminal does not list."""
     stem = src[:-4].upper()
     if stem == "TAPE":
         raise BadInput(f"{src}: the name TAPE is the label's")
     if not 1 <= len(stem) <= 8 or not set(stem) <= NAME_CHARS:
-        raise BadInput(f"{src}: no valid item name: 1 to 8 of A-Z, 0-9 and"
-                       " !#$%&'()-@^_`{}~, then .TXT")
+        raise BadInput(f"{src}: no valid item name: 1 to 8 of A-Z, 0-9, _ and -,"
+                       " then .TXT")
     return stem + ".HTP"
 
 

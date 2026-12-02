@@ -164,11 +164,20 @@ def test_bad_folders(tmp_path, files, msg):
     ("tape.txt", "tape.txt: the name TAPE is the label's"),
     ("NINECHARS.TXT", "NINECHARS.TXT: no valid item name"),
     ("A+B.TXT", "A+B.TXT: no valid item name"),
+    ("BANG!.TXT", "BANG!.TXT: no valid item name"),
+    ("A$B.TXT", "A$B.TXT: no valid item name"),
+    ("A#.TXT", "A#.TXT: no valid item name"),
 ])
 def test_bad_item_names(tmp_path, name, msg):
     r = build(tmp_path, {name: "T\nbody", "OK.TXT": "T\nbody"})
     assert r.returncode == mkholo.EX_BAD and msg in r.stderr, r.stderr
     assert not (tmp_path / "T").exists()
+
+
+def test_item_names_in_any_case_are_written_upper_case(tmp_path):
+    r = build(tmp_path, {"a_-9.txt": "T\nbody"})
+    assert r.returncode == 0, r.stderr
+    assert sorted(os.listdir(tmp_path / "T")) == ["A_-9.HTP", "TAPE.HTP"]
 
 
 def test_33_texts_are_refused(tmp_path):
