@@ -37,7 +37,7 @@
 #include "con.h"
 #include "dcl.h"
 #include "devs.h"
-#include "holofmt.h"
+#include "holoread.h"
 #include "holoscr.h"
 #include "sess.h"
 #include "sfx.h"
@@ -351,10 +351,13 @@ static void holo_done(void *ctx)
 static int holotape(void)
 {
     char name[HF_FILE_MAX + 1];
-    char spec[32];
+    char stem[HF_STEM_MAX + 1];
+    char folder[HI_FOLDER_MAX + 1];
+    char spec[sizeof("SYS$HOLO:[.]") + VP_NAME_MAX + VP_TYPE_MAX + 1];
     char line[TUI_MSG_MAX + 1];
     vp_ctx_t ctx;
     int rc;
+    size_t n;
 
     name[0] = '\0';
     if (tm.name[0] != '\0' && hf_tape_name(tm.name, name) != 0) {
@@ -362,8 +365,20 @@ static int holotape(void)
         return fail(TUI_ACT_HOLOTAPE, tm.name, "badname", line);
     }
     if (name[0] != '\0') {
-        k_snprintf(spec, sizeof(spec), "SYS$HOLO:%s", name);
-        rc = user_ctx(&ctx) == 0 ? vfs_exists(&ctx, sess_privs(), spec) : VFS_E_NOPRIV;
+        /* The tape folder STEM first, then the loose file STEM.HTP. */
+        for (n = 0; name[n] != '\0' && name[n] != '.'; n++) {
+            stem[n] = name[n];
+        }
+        stem[n] = '\0';
+        rc = user_ctx(&ctx) == 0 ? 0 : VFS_E_NOPRIV;
+        if (rc == 0 && hi_folder_name(stem, folder) == 0) {
+            k_snprintf(spec, sizeof(spec), "SYS$HOLO:[.%s]", folder);
+            rc = vfs_exists(&ctx, sess_privs(), spec);
+        }
+        if (rc == 0) {
+            k_snprintf(spec, sizeof(spec), "SYS$HOLO:%s.HTP", stem);
+            rc = vfs_exists(&ctx, sess_privs(), spec);
+        }
         if (rc == 0) {
             k_snprintf(line, sizeof(line), "No holotape %s", name);
             return fail(TUI_ACT_HOLOTAPE, name, "missing", line);

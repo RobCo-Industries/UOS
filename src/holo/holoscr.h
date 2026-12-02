@@ -26,10 +26,12 @@ int holo_screen_start(holo_done_fn done, void *ctx);
 
 /*
  * As holo_screen_start(), then opens tape `tape` once the scan ends, as
- * ENTER on it would: its entry list shows. `tape` follows hf_tape_name():
- * 1 to 8 of A-Z 0-9 $ _ -, any case, then nothing or ".HTP". NULL or "" is
- * the list. Another name returns HOLO_ERR_NAME and pushes nothing. A tape
- * the list does not hold leaves the list shown with "No holotape NAME.HTP".
+ * ENTER on it would: a tape folder's entry list, or the reader for a loose
+ * item. `tape` follows hf_tape_name(): 1 to 8 of A-Z 0-9 $ _ -, any case,
+ * then nothing or ".HTP". The folder STEM comes first, then the loose file
+ * STEM.HTP. NULL or "" is the list. Another name returns HOLO_ERR_NAME and
+ * pushes nothing. A tape the list does not hold leaves the list shown with
+ * "No holotape NAME", the name as typed in upper case.
  */
 int holo_screen_start_tape(const char *tape, holo_done_fn done, void *ctx);
 

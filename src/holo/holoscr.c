@@ -9,20 +9,14 @@
  *
  * Maintenance command:
  *   holo open          posts holo_screen_start()
- *   holo list          one line per tape: i= file= err= title=
- *   holo pick <n>      moves the selection to item n of the shown list, then ENTER;
+ *   holo list          one line per tape: i= file= kind= label= err= title=
+ *   holo items         one line per item of the open tape: i= file= kind= err= title=
+ *   holo pick <n>      moves the selection to row n of the shown list, then ENTER;
  *                      the index and the screen it was meant for travel in the call
- *   holo state         state= scan= tapes= total= sel= entry= open= msg= pending=
+ *   holo state         state= scan= screen= tapes= total= sel= entry= open= msg= pending=
  * Test builds only (UOS_TEST_HOOKS=1):
- *   holo hog           takes the heap until no tape fits, or gives it back
- * Markers:
- *   holo result=<busy|range|gone>   a posted call that could not act
- *   holo op=open, holo op=exit
- *   holo op=tape i= file= result=<ok|hf error> bytes= us=      one per scanned tape
- *   holo op=scan result=<list|empty|nocard|nofolder|error> total= kept= damaged= unchecked= rc=
- *   holo op=load file= result=<ok|nomem|nocard|gone|damaged|retry> why= bytes= us= ticks=
- *   holo op=show tape= entry= bytes=
- *   holo op=close file=
+ *   holo hog           takes the heap until no item fits, or gives it back
+ * Markers: see docs/modules/holo.md.
  */
 
 #include <robco/alloc.h>
@@ -35,6 +29,7 @@
 #include "con.h"
 #include "holoscan.h"
 #include "holoscr.h"
+#include "path.h"
 #include "sess.h"
 #include "sh.h"
 #include "uos.h"
@@ -44,35 +39,54 @@
 #include "uos_service.h"
 #include "vfs.h"
 
-#define HOLO_SPEC       "SYS$HOLO:*.HTP"
+/* Entries of SYS$HOLO the scan looks at: folders, loose items and others. */
+#define HOLO_SCAN_MAX   64u
+/* "SYS$HOLO:[.FOLDER]NAME.HTP" at its longest, with the NUL. */
+#define HOLO_SPEC_SIZE  (sizeof("SYS$HOLO:[.]") + VP_NAME_MAX + VP_NAME_MAX + 1u + VP_TYPE_MAX)
+/* "FOLDER/NAME.HTP" at its longest, with the NUL. */
+#define HOLO_SHOW_SIZE  (HF_FILE_MAX + 1u + HF_FILE_MAX + 1u)
 
 typedef enum {
     ST_CLOSED = 0,
     ST_SCAN,
     ST_LIST,            /* the model's tape or entry list */
+    ST_LISTING,         /* reading a tape folder, one file per pass */
     ST_LOADING,
     ST_READING,
 } holo_st_t;
 
-static const char *const st_names[] = { "closed", "scan", "list", "loading", "reading" };
+static const char *const st_names[] = { "closed", "scan", "list", "listing", "loading",
+                                        "reading" };
 
 static struct {
     holo_st_t st;
     hs_scan_t scan;
     int scan_rc;
-    uint32_t total;             /* tapes the listing matched */
+    uint32_t total;             /* tapes the listing found */
     uint32_t kept;              /* tapes in the list */
     uint32_t next;              /* the scan's next tape */
-    vfs_entry_t ent[HF_TAPES_MAX];
+    vfs_entry_t ent[HOLO_SCAN_MAX];
     hf_tape_info_t tapes[HF_TAPES_MAX];
     hf_reader_t r;
-    char *buf;                  /* the open tape, from the heap */
-    uint32_t open;
+    /* The listing of one tape folder. */
+    vfs_entry_t fent[HS_FOLDER_FILES];
+    hf_item_info_t all[HS_FOLDER_FILES];
+    hf_item_info_t items[HI_ITEMS_MAX];     /* the entry list, in order */
+    uint32_t nfiles, fnext, nitems;
+    int list_rc;
+    int listed;                 /* 1 once the folder's own listing ran */
+    hi_label_t label;
+    int have_label;
+    /* The open item. */
+    char *buf;                  /* from the heap */
+    uint32_t open;              /* the tape */
+    uint32_t item;              /* the item, HF_NO_ITEM for a loose item */
     char msg[HF_LINE_SIZE];
     holo_done_fn done;
     void *ctx;
     unsigned posted;            /* maintenance calls not yet run */
     uint16_t closes;            /* times the screen closed: tags posted calls */
+    uint16_t step;              /* tags posted steps: a cancelled one does nothing */
     char want[HF_FILE_MAX + 1]; /* holo_screen_start_tape(): the tape to open, "" for none */
 } hs;
 
@@ -88,24 +102,40 @@ static void user_ctx(vp_ctx_t *ctx, uint32_t *privs)
     *privs = sess_privs();
 }
 
-static int read_tape(const char *file, char **buf, size_t *len, uint32_t *us)
+/* The spec of `file` in tape folder `folder`, or in SYS$HOLO when `folder` is NULL. */
+static void spec_of(char *out, size_t size, const char *folder, const char *file)
 {
-    char spec[24];
+    if (folder != NULL) {
+        k_snprintf(out, size, "SYS$HOLO:[.%s]%s", folder, file);
+    } else {
+        k_snprintf(out, size, "SYS$HOLO:%s", file);
+    }
+}
+
+static int read_file(const char *folder, const char *file, char **buf, size_t *len,
+                     uint32_t *us)
+{
+    char spec[HOLO_SPEC_SIZE];
     vp_ctx_t ctx;
     uint32_t privs;
     uint64_t t0 = timer_now_us();
     int rc;
 
     user_ctx(&ctx, &privs);
-    k_snprintf(spec, sizeof(spec), "SYS$HOLO:%s", file);
-    rc = vfs_read_all(&ctx, privs, spec, NULL, HF_TAPE_MAX, buf, len);
+    spec_of(spec, sizeof(spec), folder, file);
+    rc = vfs_read_all(&ctx, privs, spec, NULL, HI_FILE_MAX, buf, len);
     *us = (uint32_t)(timer_now_us() - t0);
     return rc;
 }
 
-static void entry_file(const vfs_entry_t *e, char out[HF_FILE_MAX + 1])
+/* The item the model's open tape and item name: "TAPE/ITEM.HTP" or "NOTE.HTP". */
+static void item_show(char out[HOLO_SHOW_SIZE], uint32_t tape, uint32_t item)
 {
-    k_snprintf(out, HF_FILE_MAX + 1, "%.8s.%.3s", e->name, e->type);
+    if (item == HF_NO_ITEM) {
+        k_snprintf(out, HOLO_SHOW_SIZE, "%s", hs.tapes[tape].file);
+    } else {
+        k_snprintf(out, HOLO_SHOW_SIZE, "%s/%s", hs.tapes[tape].file, hs.items[item].file);
+    }
 }
 
 /* ---- Drawing ---- */
@@ -179,44 +209,46 @@ static void say(const char *text)
 
 /* ---- Scan ---- */
 
-/* The step carries the screen it belongs to: a step left over from a closed
- * reader never runs in the next one. */
+/* The step carries the step tag: a step left over from a closed reader or
+ * a cancelled listing never runs. */
 static void later(uos_call_fn fn)
 {
     uos_timer_id_t id;
-    void *arg = (void *)(uintptr_t)hs.closes;
+    void *arg = (void *)(uintptr_t)hs.step;
 
     if (uos_post(fn, arg) != 0 && uos_timer_start(1, 0, fn, arg, &id) != 0) {
         uos_set_error("holo");
     }
 }
 
+static int stale(void *arg, holo_st_t st)
+{
+    return hs.st != st || (uint16_t)(uintptr_t)arg != hs.step;
+}
+
 static void model_event(hf_event_t ev);
 
-/* 1 when list file `file` is tape `want`: the same name, or `want` with no
- * type names a .HTP file. Both are upper case. */
 /* holo_screen_start_tape(): selects the wanted tape and opens it, as
  * ENTER would. A tape the list does not hold leaves the list shown. */
 static void open_wanted(void)
 {
-    uint32_t i;
     char line[HF_LINE_SIZE];
+    int i;
 
     if (hs.want[0] == '\0') {
         return;
     }
-    for (i = 0; i < hs.kept && k_strcmp(hs.tapes[i].file, hs.want) != 0; i++) {
-    }
-    UOS_MARK("holo op=want tape=%s result=%s", hs.want, i < hs.kept ? "found" : "missing");
-    if (i >= hs.kept) {
+    i = hf_tape_find(hs.tapes, hs.kept, hs.want);
+    UOS_MARK("holo op=want tape=%s result=%s", hs.want, i >= 0 ? "found" : "missing");
+    if (i < 0) {
         k_snprintf(line, sizeof(line), "No holotape %s", hs.want);
         hs.want[0] = '\0';
         say(line);
         return;
     }
     hs.want[0] = '\0';
-    while (hs.r.sel_tape != i) {
-        model_event(hs.r.sel_tape < i ? HF_EV_DOWN : HF_EV_UP);
+    while (hs.r.sel_tape != (uint32_t)i) {
+        model_event(hs.r.sel_tape < (uint32_t)i ? HF_EV_DOWN : HF_EV_UP);
     }
     model_event(HF_EV_ENTER);
 }
@@ -226,8 +258,8 @@ static void scan_done(void)
     uint32_t i, damaged = 0, unchecked = 0;
 
     for (i = 0; i < hs.kept; i++) {
-        unchecked += hs.tapes[i].err == HF_E_UNCHECKED;
-        damaged += hs.tapes[i].err != HF_OK && hs.tapes[i].err != HF_E_UNCHECKED;
+        unchecked += hs.tapes[i].err == HF_UNCHECKED;
+        damaged += hs.tapes[i].err != HI_OK && hs.tapes[i].err != HF_UNCHECKED;
     }
     (void)hf_reader_init(&hs.r, hs.tapes, hs.kept);
     hs.st = ST_LIST;
@@ -241,13 +273,13 @@ static void scan_done(void)
 static void scan_step(void *arg)
 {
     hf_tape_info_t *ti;
-    hf_tape_t t;
+    hi_text_t t;
     char *buf = NULL;
     size_t len = 0;
     uint32_t us = 0;
-    int rc;
+    int rc, hrc = HI_OK;
 
-    if (hs.st != ST_SCAN || (uint16_t)(uintptr_t)arg != hs.closes) {
+    if (stale(arg, ST_SCAN)) {
         return;
     }
     if (hs.next >= hs.kept) {
@@ -255,20 +287,31 @@ static void scan_step(void *arg)
         return;
     }
     ti = &hs.tapes[hs.next];
-    entry_file(&hs.ent[hs.next], ti->file);
-    ti->title[0] = '\0';
-    rc = read_tape(ti->file, &buf, &len, &us);
-    if (rc == VFS_OK) {
-        ti->err = hf_open(&t, buf, (uint32_t)len);
-        if (ti->err == HF_OK) {
-            k_snprintf(ti->title, sizeof(ti->title), "%s", hf_title(&t));
+    if (ti->folder) {
+        rc = read_file(ti->file, HS_LABEL_FILE, &buf, &len, &us);
+        if (rc == VFS_OK) {
+            hrc = hi_label_open(buf, len, &hs.label);
         }
+        hs_folder_label(ti, rc, hrc, rc == VFS_OK && hrc == HI_OK ? &hs.label : NULL);
+        UOS_MARK("holo op=tape i=%u file=%s kind=folder label=%s result=%s bytes=%u us=%u "
+                 "rc=%d",
+                 (unsigned)hs.next, ti->file, hs_label_name(ti), hf_err_name(ti->err),
+                 (unsigned)len, (unsigned)us, rc);
     } else {
-        ti->err = hs_read_err(rc);
+        rc = read_file(NULL, ti->file, &buf, &len, &us);
+        if (rc == VFS_OK) {
+            ti->err = hi_text_open(buf, len, &t);
+            if (ti->err == HI_OK) {
+                k_snprintf(ti->title, sizeof(ti->title), "%s", t.title);
+            }
+        } else {
+            ti->err = hs_read_err(rc);
+        }
+        UOS_MARK("holo op=tape i=%u file=%s kind=item result=%s bytes=%u us=%u rc=%d",
+                 (unsigned)hs.next, ti->file, hf_err_name(ti->err), (unsigned)len,
+                 (unsigned)us, rc);
     }
     vfs_free(buf);
-    UOS_MARK("holo op=tape i=%u file=%s result=%s bytes=%u us=%u rc=%d", (unsigned)hs.next,
-             ti->file, hf_err_name(ti->err), (unsigned)len, (unsigned)us, rc);
     hs.next++;
     later(scan_step);
 }
@@ -277,28 +320,143 @@ static void scan_begin(void)
 {
     vp_ctx_t ctx;
     uint32_t privs;
-    size_t count = 0, total = 0;
+    size_t count = 0, total = 0, i;
+    uint32_t found = 0;
 
     user_ctx(&ctx, &privs);
-    hs.scan_rc = vfs_list(&ctx, privs, HOLO_SPEC, hs.ent, HF_TAPES_MAX, &count, &total);
-    hs.scan = hs_scan_result(hs.scan_rc, total);
-    if (hs.scan != HS_SCAN_LIST) {
-        count = total = 0;
+    hs.scan_rc = vfs_list(&ctx, privs, "SYS$HOLO:*.*", hs.ent, HOLO_SCAN_MAX, &count, &total);
+    hs.kept = 0;
+    for (i = 0; hs.scan_rc == VFS_OK && i < count; i++) {
+        hf_tape_info_t t;
+
+        if (hs_tape_of(&hs.ent[i], &t)) {
+            found++;
+            if (hs.kept < HF_TAPES_MAX) {
+                hs.tapes[hs.kept++] = t;
+            }
+        }
     }
-    hs.kept = (uint32_t)count;
-    hs.total = (uint32_t)total;
+    /* Entries past the window are not looked at: they count as tapes. */
+    if (hs.scan_rc == VFS_OK && total > count) {
+        found += (uint32_t)(total - count);
+    }
+    hs.scan = hs_scan_result(hs.scan_rc, found);
+    if (hs.scan != HS_SCAN_LIST) {
+        hs.kept = 0;
+        found = 0;
+    }
+    hs.total = found;
     hs.next = 0;
     hs.st = ST_SCAN;
     uos_screen_dirty(&holo_screen);
     later(scan_step);
 }
 
+/* ---- The listing of a tape folder ---- */
+
+static void list_end(const char *result)
+{
+    static hi_file_t files[HS_FOLDER_FILES];
+    uint32_t out[HI_ITEMS_MAX], nout = 0, left = 0, i, damaged = 0, other = 0;
+    const char *tape = hs.tapes[hs.open].file;
+
+    for (i = 0; i < hs.nfiles; i++) {
+        files[i].name = hs.all[i].file;
+        files[i].kind = hs.all[i].kind;
+    }
+    (void)hi_order(files, hs.nfiles, hs.have_label ? &hs.label : NULL, out, &nout, &left);
+    for (i = 0; i < nout; i++) {
+        hs.items[i] = hs.all[out[i]];
+        other += hs.items[i].kind != RIMG_HOLO_TEXT;
+        damaged += hs.items[i].kind == RIMG_HOLO_TEXT && hs.items[i].err != HI_OK &&
+                   hs.items[i].err != HF_UNCHECKED;
+    }
+    hs.nitems = nout;
+    UOS_MARK("holo op=items tape=%s result=%s total=%u shown=%u damaged=%u other=%u left=%u "
+             "rc=%d",
+             tape, result, (unsigned)hs.nfiles, (unsigned)nout, (unsigned)damaged,
+             (unsigned)other, (unsigned)left, hs.list_rc);
+    hs.st = ST_LIST;
+    hs.msg[0] = '\0';
+    (void)hf_reader_listed(&hs.r, hs.items, hs.nitems);
+    uos_screen_dirty(&holo_screen);
+}
+
+static void list_fail(void)
+{
+    hs_load_t res = hs_load_result(hs.list_rc, HI_OK);
+
+    UOS_MARK("holo op=items tape=%s result=%s total=0 shown=0 damaged=0 other=0 left=0 rc=%d",
+             hs.tapes[hs.open].file, hs_load_name(res), hs.list_rc);
+    hs.st = ST_LIST;
+    say(hs_load_text(res));
+    uos_screen_dirty(&holo_screen);
+}
+
+static void list_step(void *arg)
+{
+    const char *tape = hs.tapes[hs.open].file;
+    hf_item_info_t *it;
+    char spec[HOLO_SPEC_SIZE];
+    char *buf = NULL;
+    size_t len = 0, count = 0, total = 0;
+    uint32_t us = 0;
+    vp_ctx_t ctx;
+    uint32_t privs;
+    int rc;
+
+    if (stale(arg, ST_LISTING)) {
+        return;
+    }
+    if (!hs.listed) {
+        hs.listed = 1;
+        user_ctx(&ctx, &privs);
+        spec_of(spec, sizeof(spec), tape, "*.HTP");
+        hs.list_rc = vfs_list(&ctx, privs, spec, hs.fent, HS_FOLDER_FILES, &count, &total);
+        if (hs.list_rc == VFS_E_NOFILES || hs.list_rc == VFS_E_NOTFOUND) {
+            count = 0;
+        } else if (hs.list_rc != VFS_OK) {
+            list_fail();
+            return;
+        }
+        hs.nfiles = (uint32_t)count;
+        later(list_step);
+        return;
+    }
+    if (hs.fnext >= hs.nfiles) {
+        list_end(hs.nfiles == 0 ? "empty" : "list");
+        return;
+    }
+    it = &hs.all[hs.fnext];
+    {
+        char file[HF_FILE_MAX + 1];
+
+        k_snprintf(file, sizeof(file), "%.8s.%.3s", hs.fent[hs.fnext].name,
+                   hs.fent[hs.fnext].type);
+        rc = read_file(tape, file, &buf, &len, &us);
+        hs_item_of(it, file, rc, buf, len);
+    }
+    if (rc == VFS_OK && it->kind == RIMG_HOLO_LABEL && !hs.have_label &&
+        k_strcmp(it->file, HS_LABEL_FILE) == 0 && hi_label_open(buf, len, &hs.label) == HI_OK &&
+        !hs.label.damaged) {
+        hs.have_label = 1;
+    }
+    vfs_free(buf);
+    UOS_MARK("holo op=item tape=%s file=%s kind=%u result=%s bytes=%u rc=%d", tape, it->file,
+             (unsigned)it->kind, hf_err_name(it->err), (unsigned)len, rc);
+    hs.fnext++;
+    later(list_step);
+}
+
 /* ---- The model's actions ---- */
 
-static void close_tape(void)
+static void close_item(void)
 {
+    char show[HOLO_SHOW_SIZE];
+
     if (hs.buf != NULL) {
-        UOS_MARK("holo op=close file=%s", hs.tapes[hs.open].file);
+        item_show(show, hs.open, hs.item);
+        UOS_MARK("holo op=close file=%s", show);
         vfs_free(hs.buf);
         hs.buf = NULL;
     }
@@ -323,78 +481,120 @@ static void pager_done(int result, void *ctx)
 
 static void load_step(void *arg)
 {
+    char show[HOLO_SHOW_SIZE];
+    hf_action_t a;
     size_t len = 0;
     uint32_t us = 0, t0 = uos_ticks();
     hs_load_t res;
     char *buf = NULL;
-    int rc, hrc = HF_OK;
-    const char *file = hs.tapes[hs.open].file;
+    int rc, hrc = HI_OK, *err;
+    char *title;
+    const char *file;
 
-    if (hs.st != ST_LOADING || (uint16_t)(uintptr_t)arg != hs.closes) {
+    if (stale(arg, ST_LOADING)) {
         return;
     }
-    rc = read_tape(file, &buf, &len, &us);
+    if (hs.item == HF_NO_ITEM) {
+        file = hs.tapes[hs.open].file;
+        rc = read_file(NULL, file, &buf, &len, &us);
+        err = &hs.tapes[hs.open].err;
+        title = hs.tapes[hs.open].title;
+    } else {
+        file = hs.items[hs.item].file;
+        rc = read_file(hs.tapes[hs.open].file, file, &buf, &len, &us);
+        err = &hs.items[hs.item].err;
+        title = hs.items[hs.item].title;
+    }
+    a.kind = HF_ACT_NONE;
     if (rc == VFS_OK) {
-        hrc = hf_reader_loaded(&hs.r, buf, (uint32_t)len);
+        hrc = hf_reader_loaded(&hs.r, buf, len, &a);
     } else {
         hrc = hs_read_err(rc);
     }
     res = hs_load_result(rc, hrc);
-    UOS_MARK("holo op=load file=%s result=%s why=%s bytes=%u us=%u ticks=%u", file,
+    item_show(show, hs.open, hs.item);
+    UOS_MARK("holo op=load file=%s result=%s why=%s bytes=%u us=%u ticks=%u", show,
              hs_load_name(res), rc == VFS_OK ? hf_err_name(hrc) : vfs_strerror(rc),
              (unsigned)len, (unsigned)us, (unsigned)(uos_ticks() - t0));
     hs.st = ST_LIST;
     say(hs_load_text(res));
     if (res == HS_LOAD_OK) {
         hs.buf = buf;
-        /* A tape the scan could not read is checked now. */
-        if (hs.tapes[hs.open].err == HF_E_UNCHECKED) {
-            hs.tapes[hs.open].err = HF_OK;
-            k_snprintf(hs.tapes[hs.open].title, sizeof(hs.tapes[hs.open].title), "%s",
-                       hf_title(&hs.r.tape));
+        /* An item the scan or the listing could not read is checked now. */
+        if (*err == HF_UNCHECKED) {
+            hi_text_t t;
+
+            *err = HI_OK;
+            if (hi_text_open(buf, len, &t) == HI_OK) {
+                k_snprintf(title, HI_TITLE_MAX + 1u, "%s", t.title);
+            }
         }
+        act(&a);
     } else {
         vfs_free(buf);
         if (res == HS_LOAD_DAMAGED) {
-            hs.tapes[hs.open].err = hrc;
+            *err = hrc;
         }
     }
     uos_screen_dirty(&holo_screen);
 }
 
+static void begin(holo_st_t st, const char *what, uos_call_fn fn)
+{
+    hs.st = st;
+    hs_loading_text(what, hs.msg, sizeof(hs.msg));
+    uos_screen_dirty(&holo_screen);
+    /* The draw runs before the next pass: the loading line shows while
+     * the read holds the loop. */
+    later(fn);
+}
+
 static void act(const hf_action_t *a)
 {
+    char show[HOLO_SHOW_SIZE];
     int rc;
 
     switch (a->kind) {
+    case HF_ACT_LIST:
+        hs.open = a->tape;
+        hs.listed = 0;
+        hs.have_label = 0;
+        hs.nfiles = hs.fnext = hs.nitems = 0;
+        hs.list_rc = VFS_OK;
+        begin(ST_LISTING, hs.tapes[a->tape].file, list_step);
+        break;
     case HF_ACT_LOAD:
         hs.open = a->tape;
-        hs.st = ST_LOADING;
-        hs_loading_text(hs.tapes[a->tape].file, hs.msg, sizeof(hs.msg));
-        uos_screen_dirty(&holo_screen);
-        /* The draw runs before the next pass: the loading line shows
-         * while the read holds the loop. */
-        later(load_step);
+        hs.item = a->item;
+        item_show(show, hs.open, hs.item);
+        begin(ST_LOADING, show, load_step);
         break;
     case HF_ACT_REFUSED:
-        say(hs_load_text(HS_LOAD_DAMAGED));
-        UOS_MARK("holo op=load file=%s result=refused", hs.tapes[a->tape].file);
+    case HF_ACT_FOREIGN:
+        item_show(show, a->tape, a->item);
+        say(a->kind == HF_ACT_FOREIGN ? HS_FOREIGN_TEXT : hs_load_text(HS_LOAD_DAMAGED));
+        UOS_MARK("holo op=load file=%s result=%s", show,
+                 a->kind == HF_ACT_FOREIGN ? "foreign" : "refused");
         break;
     case HF_ACT_SHOW:
         rc = con_page_text(&holo_screen, a->title, a->text, a->len, pager_done, NULL);
         UOS_MARK("holo op=show tape=%s entry=%u bytes=%u rc=%d", hs.tapes[hs.open].file,
-                 (unsigned)hs.r.sel_entry, (unsigned)a->len, rc);
+                 (unsigned)(a->item == HF_NO_ITEM ? 0 : a->item + 1), (unsigned)a->len, rc);
         if (rc == 0) {
             hs.st = ST_READING;
         } else {
             hf_action_t b;
 
             (void)hf_reader_event(&hs.r, HF_EV_BACK, &b);
+            close_item();
             say(hs_load_text(HS_LOAD_NOMEM));
         }
         break;
     case HF_ACT_CLOSE:
-        close_tape();
+        close_item();
+        break;
+    case HF_ACT_UNLIST:
+        hs.nitems = 0;
         break;
     case HF_ACT_EXIT:
         (void)uos_screen_pop(&holo_screen);
@@ -408,6 +608,18 @@ static void model_event(hf_event_t ev)
 {
     hf_action_t a;
 
+    if (hs.st == ST_LISTING && ev == HF_EV_BACK) {
+        /* BACK while a tape lists: the pending step does nothing and the
+         * model never left the tape list. */
+        hs.step++;
+        UOS_MARK("holo op=items tape=%s result=back total=%u shown=0 damaged=0 other=0 "
+                 "left=0 rc=%d",
+                 hs.tapes[hs.open].file, (unsigned)hs.fnext, hs.list_rc);
+        hs.st = ST_LIST;
+        hs.msg[0] = '\0';
+        uos_screen_dirty(&holo_screen);
+        return;
+    }
     if (hs.st != ST_LIST) {
         return;
     }
@@ -435,9 +647,11 @@ static void holo_leave(uos_screen_t *s)
     void *ctx = hs.ctx;
 
     (void)s;
-    close_tape();
+    close_item();
     hs.st = ST_CLOSED;
     hs.closes++;
+    hs.step++;
+    hs.nitems = 0;
     hs.done = NULL;
     hs.msg[0] = '\0';
     hs.want[0] = '\0';
@@ -537,7 +751,7 @@ static void post_pick(void *arg)
         return;
     }
     sel = hs.r.screen == HF_SCR_TAPES ? &hs.r.sel_tape : &hs.r.sel_entry;
-    n = hs.r.screen == HF_SCR_TAPES ? hs.r.ntapes : hs.r.tape.count;
+    n = hs.r.screen == HF_SCR_TAPES ? hs.r.ntapes : hs.r.nitems;
     if (want >= n) {
         UOS_MARK("holo result=range");
         return;
@@ -579,10 +793,10 @@ static void __attribute__((noinline)) uos_test_holo_hog(void)
     }
     for (;;) {
         k_heap_stats(&st);
-        if (st.largest_free < HF_TAPE_MAX) {
+        if (st.largest_free < HI_FILE_MAX) {
             break;
         }
-        n = st.largest_free - HF_TAPE_MAX / 2;
+        n = st.largest_free - HI_FILE_MAX / 2;
         p = k_malloc(n);
         if (p == NULL) {
             break;
@@ -594,30 +808,53 @@ static void __attribute__((noinline)) uos_test_holo_hog(void)
 }
 #endif
 
+static void cmd_state(void)
+{
+    char show[HOLO_SHOW_SIZE];
+
+    if (hs.buf != NULL) {
+        item_show(show, hs.open, hs.item);
+    } else {
+        k_snprintf(show, sizeof(show), "none");
+    }
+    uos_maint_reply("holo state=%s scan=%s screen=%s tapes=%u total=%u sel=%u entry=%u "
+                    "open=%s msg=%s pending=%u",
+                    st_names[hs.st], hs_scan_name(hs.scan),
+                    hs.st == ST_CLOSED || hs.st == ST_SCAN ? "none" :
+                    hs.r.screen == HF_SCR_TAPES ? "tapes" :
+                    hs.r.screen == HF_SCR_ENTRIES ? "entries" : "reading",
+                    (unsigned)hs.kept, (unsigned)hs.total, (unsigned)hs.r.sel_tape,
+                    (unsigned)hs.r.sel_entry, show, hs.msg[0] != '\0' ? "yes" : "none",
+                    uos_input_pending() + hs.posted +
+                        (hs.st == ST_SCAN || hs.st == ST_LOADING || hs.st == ST_LISTING ? 1u
+                                                                                         : 0u));
+}
+
 static int cmd_holo(int argc, char **argv)
 {
-    char word[HF_TITLE_MAX * 3 + 1];
+    char word[HI_TITLE_MAX * 3 + 1];
     uint32_t i;
 
     if (argc == 1 && k_strcmp(argv[0], "state") == 0) {
-        uos_maint_reply("holo state=%s scan=%s screen=%s tapes=%u total=%u sel=%u entry=%u "
-                        "open=%s msg=%s pending=%u",
-                        st_names[hs.st], hs_scan_name(hs.scan),
-                        hs.st == ST_CLOSED || hs.st == ST_SCAN ? "none" :
-                        hs.r.screen == HF_SCR_TAPES ? "tapes" :
-                        hs.r.screen == HF_SCR_ENTRIES ? "entries" : "reading",
-                        (unsigned)hs.kept, (unsigned)hs.total, (unsigned)hs.r.sel_tape,
-                        (unsigned)hs.r.sel_entry, hs.buf != NULL ? hs.tapes[hs.open].file : "none",
-                        hs.msg[0] != '\0' ? "yes" : "none",
-                        uos_input_pending() + hs.posted +
-                            (hs.st == ST_SCAN || hs.st == ST_LOADING ? 1u : 0u));
+        cmd_state();
         return 0;
     }
     if (argc == 1 && k_strcmp(argv[0], "list") == 0) {
         for (i = 0; hs.st != ST_CLOSED && hs.st != ST_SCAN && i < hs.kept; i++) {
             uos_quote_word(hs.tapes[i].title, word, sizeof(word));
-            uos_maint_reply("tape i=%u file=%s err=%s title=%s", (unsigned)i, hs.tapes[i].file,
+            uos_maint_reply("tape i=%u file=%s kind=%s label=%s err=%s title=%s", (unsigned)i,
+                            hs.tapes[i].file, hs.tapes[i].folder ? "folder" : "item",
+                            hs.tapes[i].folder ? hs_label_name(&hs.tapes[i]) : "-",
                             hf_err_name(hs.tapes[i].err), word[0] != '\0' ? word : "-");
+        }
+        return 0;
+    }
+    if (argc == 1 && k_strcmp(argv[0], "items") == 0) {
+        for (i = 0; hs.st != ST_CLOSED && hs.r.items != NULL && i < hs.r.nitems; i++) {
+            uos_quote_word(hs.items[i].title, word, sizeof(word));
+            uos_maint_reply("item i=%u file=%s kind=%u err=%s title=%s", (unsigned)i,
+                            hs.items[i].file, (unsigned)hs.items[i].kind,
+                            hf_err_name(hs.items[i].err), word[0] != '\0' ? word : "-");
         }
         return 0;
     }
@@ -641,12 +878,12 @@ static int cmd_holo(int argc, char **argv)
         }
         return post(post_pick, (void *)(((uintptr_t)hs.closes << 16) | n));
     }
-    return uos_maint_fail("usage holo open|list|pick <n>|state");
+    return uos_maint_fail("usage holo open|list|items|pick <n>|state");
 }
 
 /* ---- RUN HOLOTAPE and the HOLOTAPE verb ---- */
 
-static char prog_tape[HF_FILE_MAX + 1];  /* "NAME.HTP" from hf_tape_name(), "" for none */
+static char prog_tape[HF_FILE_MAX + 1];  /* from hf_tape_name(), "" for none */
 static int prog_posted;
 
 static void push_program(int live)
@@ -689,7 +926,7 @@ static int prog_start(const char *args, sh_prog_done_fn done, void *tag)
 
 static int holo_svc_init(void)
 {
-    int rc = uos_maint_register("holo", cmd_holo, "the holotape reader: open list pick state");
+    int rc = uos_maint_register("holo", cmd_holo, "the holotape reader: open list items pick state");
 
     if (rc != 0) {
         return rc;

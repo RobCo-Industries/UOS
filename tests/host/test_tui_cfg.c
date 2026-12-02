@@ -43,6 +43,7 @@ TEST(cfg_every_type_good)
         { "device", "LIGHT_2   ON", TUI_T_DEVICE, "LIGHT_2 ON" },
         { "holotape", NULL, TUI_T_HOLOTAPE, "" },
         { "holotape", "safety.htp", TUI_T_HOLOTAPE, "SAFETY.HTP" },
+        { "holotape", "procs", TUI_T_HOLOTAPE, "PROCS" },
         { "logout", NULL, TUI_T_LOGOUT, "" },
     };
     unsigned i;

@@ -106,6 +106,10 @@ static const rcase_t rcases[] = {
     { "SYS$HELP:DIR", "HLP", 0, VP_OK, VP_TREE_UOS, "/UOS/SYS/HELP/DIR.HLP", 0 },
     { "SYS$HELP:[-]", NULL, 0, VP_E_ROOT, 0, NULL, 0 },
     { "SYS$HOLO:VAULT.HTP", NULL, 0, VP_OK, VP_TREE_UOS, "/UOS/HOLO/VAULT.HTP", 0 },
+    /* An item in a tape folder, at the longest names. */
+    { "SYS$HOLO:[.ABCDEFGH]ABCDEFGH.HTP", NULL, 0, VP_OK, VP_TREE_UOS,
+      "/UOS/HOLO/ABCDEFGH/ABCDEFGH.HTP", 0 },
+    { "SYS$HOLO:[.PROCS]", NULL, 0, VP_OK, VP_TREE_UOS, "/UOS/HOLO/PROCS", 1 },
     { "SYS$LOGIN:", NULL, 0, VP_OK, VP_TREE_UOS, "/UOS/HOME/ADMIN", 1 },
     { "SYS$LOGIN:[.MAIL]", NULL, 0, VP_OK, VP_TREE_UOS, "/UOS/HOME/ADMIN/MAIL", 1 },
     { "SYS$LOGIN:[MAIL]", NULL, 0, VP_OK, VP_TREE_UOS, "/UOS/HOME/ADMIN/MAIL", 1 },
@@ -663,6 +667,9 @@ static const acase_t acases[] = {
     /* SYS$HOLO file */
     { "SYS$HOLO:T.HTP",
       { { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, OK, OK, OK } } },
+    /* An item in a tape folder: read and list as a loose item */
+    { "SYS$HOLO:[.PROCS]A.HTP",
+      { { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, NP, NP, OK }, { OK, OK, OK, OK } } },
     /* own home file */
     { "SYS$LOGIN:A.TXT",
       { { OK, OK, OK, OK }, { OK, OK, OK, OK }, { OK, OK, OK, OK }, { OK, OK, OK, OK }, { OK, OK, OK, OK } } },
@@ -733,7 +740,7 @@ TEST(access_table)
             }
         }
     }
-    CHECK_EQ(cells, 18 * 5 * 4);
+    CHECK_EQ(cells, 19 * 5 * 4);
 }
 
 /* A file directly in HOME has depth 1: vp_access() must not look at
