@@ -245,9 +245,9 @@ def test_output_folder_with_an_older_build_is_replaced(tmp_path):
     assert build(tmp_path, {"A.TXT": "Old\nold body"}).returncode == 0
     r = build(tmp_path, {"A.TXT": "New\nnew body"})
     assert r.returncode == 0, r.stderr
-    fresh = build(tmp_path, {"A.TXT": "New\nnew body"}, out="FRESH")
+    fresh = build(tmp_path, {"A.TXT": "New\nnew body"}, out="FRESH/T")
     assert fresh.returncode == 0
-    assert files_of(tmp_path / "T") == files_of(tmp_path / "FRESH")
+    assert files_of(tmp_path / "T") == files_of(tmp_path / "FRESH" / "T")
 
 
 def test_output_is_a_file(tmp_path):
