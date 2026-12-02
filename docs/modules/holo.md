@@ -19,7 +19,7 @@ flowchart TD
 
 | Thing | Rule |
 |---|---|
-| A tape folder | A folder right inside `/UOS/HOLO` whose name `hi_folder_name()` accepts: 1 to 8 of `A-Z 0-9 _ -`. A folder of another name is no tape and never shows. |
+| A tape folder | A folder right inside `/UOS/HOLO` whose name `hi_folder_name()` accepts: 1 to 8 of `A-Z 0-9 _ -`, starting with a letter or a digit. A folder of another name is no tape and never shows. |
 | A loose item | A `.HTP` file right inside `/UOS/HOLO`. It is a tape of one item. |
 | The order of the tapes | The order of the file system layer's listing: the byte values of the upper case names, then the type. A tape folder counts by its name, a loose item by its name without `.HTP`. A folder comes before a loose item of the same name, because `DIR` sorts before `HTP`. |
 | How many | The first 32 tapes of that order show. |

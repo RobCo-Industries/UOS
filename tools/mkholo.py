@@ -19,9 +19,9 @@ item START.HTP, with the entry title as its META title. The label takes
 --title as its title and names the items in order. Every file comes from
 `rimg.py data`, so the output holds no time, path or user name.
 
-FOLDER must be a tape folder name: 1 to 8 of A-Z, 0-9, _ and -. If it
-exists, it may hold only files that the build writes again: an older build
-of the same tape. Anything else stops the build, and nothing is written.
+FOLDER must be a tape folder name: 1 to 8 of A-Z, 0-9, _ and -, starting
+with a letter or a digit. If it exists, it may hold only files that the
+build writes again: an older build of the same tape. Anything else stops the build, and nothing is written.
 
 list prints the tape's title and its items in the order a terminal shows.
 check validates a tape folder: every .HTP file is a valid item of kind 4,
@@ -156,7 +156,8 @@ def item_name(src):
 
 def folder_name_ok(name):
     up = name.upper()
-    return 1 <= len(up) <= 8 and set(up) <= FOLDER_CHARS
+    # The first is a letter or a digit: the directory parser refuses `-`.
+    return 1 <= len(up) <= 8 and set(up) <= FOLDER_CHARS and up[0] not in "_-"
 
 
 def collect(folder):
@@ -255,7 +256,8 @@ def build_tape(rimg, title, source, out):
     tape_title(title)
     base = os.path.basename(os.path.normpath(out))
     if not folder_name_ok(base):
-        raise BadInput(f"{base}: no tape folder name: 1 to 8 of A-Z, 0-9, _ and -")
+        raise BadInput(f"{base}: no tape folder name: 1 to 8 of A-Z, 0-9, _ and -,"
+                       " starting with a letter or a digit")
     if os.path.islink(os.path.normpath(out)):
         raise BadInput(f"{out}: a symbolic link, not a folder")
     if os.path.exists(out) and not os.path.isdir(out):

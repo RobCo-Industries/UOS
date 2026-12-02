@@ -699,6 +699,13 @@ TEST(folder_name)
     CHECK_EQ(hi_folder_name("AB.", o), -1);
     CHECK_EQ(hi_folder_name("A!", o), -1);
     CHECK_EQ(hi_folder_name("A B", o), -1);
+    /* The first character is a letter or a digit. */
+    CHECK_EQ(hi_folder_name("-", o), -1);
+    CHECK_STR(o, "");
+    CHECK_EQ(hi_folder_name("-A", o), -1);
+    CHECK_EQ(hi_folder_name("_X", o), -1);
+    CHECK_EQ(hi_folder_name("9_", o), 0);
+    CHECK_STR(o, "9_");
     CHECK_EQ(hi_folder_name(NULL, o), -1);
     CHECK_EQ(hi_folder_name("A", NULL), -1);
 }

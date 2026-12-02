@@ -220,7 +220,7 @@ def test_tape_titles(tmp_path, title, msg):
         assert r.returncode == mkholo.EX_BAD and msg in r.stderr
 
 
-@pytest.mark.parametrize("out", ["NINECHARS", "A.B", "A B", "A+"])
+@pytest.mark.parametrize("out", ["NINECHARS", "A.B", "A B", "A+", "-", "-A", "_X"])
 def test_bad_output_folder_names(tmp_path, out):
     r = build(tmp_path, {"A.TXT": "T\nbody"}, out=out)
     assert r.returncode == mkholo.EX_BAD and "no tape folder name" in r.stderr

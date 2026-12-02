@@ -99,8 +99,8 @@ int hi_order(const hi_file_t *files, uint32_t nfiles, const hi_label_t *label,
              uint32_t out[HI_ITEMS_MAX], uint32_t *nout, uint32_t *left_out);
 
 /*
- * A tape folder name: 1 to 8 characters of A-Z, 0-9, _ and -, any case.
- * No dot and no $. Writes it upper case and returns 0; returns -1 for any
+ * A tape folder name: 1 to 8 characters of A-Z, 0-9, _ and -, any case,
+ * starting with a letter or a digit. No dot and no $. Writes it upper case and returns 0; returns -1 for any
  * other name and writes "".
  */
 int hi_folder_name(const char *in, char out[HI_FOLDER_MAX + 1]);

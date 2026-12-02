@@ -361,11 +361,13 @@ int hi_folder_name(const char *in, char out[HI_FOLDER_MAX + 1])
     if (in == NULL) {
         return -1;
     }
-    /* 1 to 8 of A-Z, 0-9, _ and -, any case. */
+    /* 1 to 8 of A-Z, 0-9, _ and -, any case. The first is a letter or a
+     * digit: the directory parser refuses a component such as `-`. */
     for (i = 0; in[i] != '\0'; i++) {
         c = up(in[i]);
         if (i >= HI_FOLDER_MAX ||
-            !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
+            !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              (i > 0 && (c == '_' || c == '-')))) {
             out[0] = '\0';
             return -1;
         }
