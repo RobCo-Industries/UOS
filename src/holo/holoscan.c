@@ -86,7 +86,9 @@ void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t
 {
     t->title[0] = '\0';
     t->err = HI_OK;
-    if (read_rc == VFS_E_NOTFOUND) {
+    /* HI_E_KIND: the header checks passed and the kind is not 5. A valid
+     * item of another kind is no label, so the tape has none. */
+    if (read_rc == VFS_E_NOTFOUND || (read_rc == VFS_OK && hi_rc == HI_E_KIND)) {
         t->label = HF_LABEL_NONE;
     } else if (read_rc == VFS_E_TOOBIG ||
                (read_rc == VFS_OK && (hi_rc != HI_OK || l == NULL || l->damaged))) {

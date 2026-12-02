@@ -185,6 +185,26 @@ def test_damaged_label(board, uos_image, need_mtools, tmp_path):
         dump_until(vm, lambda r: r[1] == "Tape: STORY")
 
 
+def test_text_item_named_tape(board, uos_image, need_mtools, tmp_path):
+    """A TAPE.HTP of kind 4 is no label: the tape has none, its row shows the
+    folder name with no note, and the entry list shows the file as a text item."""
+    tape = {"A.HTP": text_item("Day one", b"one"), "TAPE.HTP": text_item("Not a label", b"x")}
+    with alone(uos_image, board, holo_card(tmp_path, {"JOURNAL": tape})) as vm:
+        wait_ready(vm)
+        open_reader(vm)
+        mark = wait_marker(vm, "holo op=tape", 1)
+        assert (mark["kind"], mark["label"]) == ("folder", "none"), mark
+        t = tape_list(vm)[0]
+        assert (t["label"], t["title"]) == ("none", "-"), t     # "-": no title
+        rows = dump_until(vm, lambda r: r[3].startswith("> JOURNAL"))
+        assert "DAMAGED" not in rows[3], rows[3]
+        answer(vm, "holo pick 0")
+        items = wait_marker(vm, "holo op=items", 1)
+        assert (items["shown"], items["damaged"]) == ("2", "0"), items
+        assert [(x["file"], x["title"]) for x in item_list(vm)] == \
+            [("A.HTP", "Day one"), ("TAPE.HTP", "Not a label")]
+
+
 def test_loose_item_and_a_bad_folder(board, uos_image, need_mtools, tmp_path):
     """A loose item beside the folders is a tape of one item: ENTER reads it at once
     and BACK returns to the tape list. A folder of a bad name does not show. An item

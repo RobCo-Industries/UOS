@@ -73,8 +73,8 @@ The rows of the tape list:
 | Tape | Row text after the name |
 |---|---|
 | A folder with a good label | the label's META title, or the folder name when it is empty |
-| A folder with no label | the folder name |
-| A folder whose label fails `hi_label_open()` or is not INI text | `PROCS  (LABEL DAMAGED)`. It still opens: its items come in name order. |
+| A folder with no label, or whose `TAPE.HTP` is a valid item of another kind | the folder name. A `TAPE.HTP` of kind 4 shows as a text item in the entry list. |
+| A folder whose `TAPE.HTP` fails its checks before its kind is known, or is kind 5 and fails `hi_label_open()` or is not INI text | `PROCS  (LABEL DAMAGED)`. It still opens: its items come in name order. |
 | A good loose item | its META title, or its file name when it is empty |
 | A damaged loose item | `DAMAGED: <reason>`, the reason from `hi_err_text()` |
 | Not read yet | `NOT CHECKED: select it to try again` |

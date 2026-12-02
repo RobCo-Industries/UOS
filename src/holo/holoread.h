@@ -59,9 +59,9 @@ int hf_tape_name(const char *in, char out[HF_FILE_MAX + 1]);
 /* ---- The tape list ---- */
 
 typedef enum hf_label {
-    HF_LABEL_NONE = 0,  /* no TAPE.HTP, or a loose item */
+    HF_LABEL_NONE = 0,  /* no TAPE.HTP, one of another kind, or a loose item */
     HF_LABEL_OK,
-    HF_LABEL_DAMAGED,   /* TAPE.HTP fails hi_label_open() or does not parse */
+    HF_LABEL_DAMAGED,   /* TAPE.HTP fails before its kind is known, or is kind 5 and fails */
 } hf_label_t;
 
 typedef struct hf_tape_info {

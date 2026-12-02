@@ -66,8 +66,9 @@ int hs_tape_of(const vfs_entry_t *e, hf_tape_info_t *out);
 
 /*
  * A tape folder after the scan read its label: `read_rc` from the read,
- * and when it worked `hi_rc` and `l` from hi_label_open(). No file gives
- * HF_LABEL_NONE. A file too large, refused, or not INI text gives
+ * and when it worked `hi_rc` and `l` from hi_label_open(). No file, or a
+ * file of another kind (HI_E_KIND), gives HF_LABEL_NONE. A file too large,
+ * refused before its kind is known, or not INI text gives
  * HF_LABEL_DAMAGED and no title. A good label gives its title. A read
  * that fails for another reason leaves the folder HF_UNCHECKED.
  */

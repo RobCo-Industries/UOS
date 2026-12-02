@@ -260,6 +260,45 @@ static size_t item(uint32_t kind, const char *title)
     return size;
 }
 
+TEST(label_file_of_another_kind)
+{
+    hf_tape_info_t t;
+    hf_item_info_t it;
+    hi_label_t l;
+    size_t n;
+    int rc;
+
+    /* A valid TAPE.HTP of kind 4 is a text item: the tape has no label. */
+    memset(&t, 0, sizeof(t));
+    strcpy(t.file, "JOURNAL");
+    t.folder = 1;
+    n = item(RIMG_HOLO_TEXT, "Day one");
+    rc = hi_label_open(file, n, &l);
+    CHECK_EQ(rc, HI_E_KIND);
+    hs_folder_label(&t, VFS_OK, rc, NULL);
+    CHECK_EQ(t.label, HF_LABEL_NONE);
+    CHECK_EQ(t.err, HI_OK);
+    CHECK_STR(t.title, "");
+    CHECK_STR(hs_label_name(&t), "none");
+    /* The entry list shows the same file as a text item. */
+    hs_item_of(&it, "TAPE.HTP", VFS_OK, file, n);
+    CHECK_EQ(it.kind, RIMG_HOLO_TEXT);
+    CHECK_EQ(it.err, HI_OK);
+    /* Damage found before the kind is known still damages the label. */
+    file[n - 1] ^= 1;
+    rc = hi_label_open(file, n, &l);
+    CHECK_EQ(rc, HI_E_CRC);
+    hs_folder_label(&t, VFS_OK, rc, NULL);
+    CHECK_EQ(t.label, HF_LABEL_DAMAGED);
+    /* So does a kind 5 file that fails hi_label_open(). */
+    n = item(RIMG_HOLO_LABEL, "Tape");
+    file[n - 1] ^= 1;
+    rc = hi_label_open(file, n, &l);
+    CHECK_EQ(rc, HI_E_CRC);
+    hs_folder_label(&t, VFS_OK, rc, NULL);
+    CHECK_EQ(t.label, HF_LABEL_DAMAGED);
+}
+
 TEST(items_of_the_listing)
 {
     hf_item_info_t it;
