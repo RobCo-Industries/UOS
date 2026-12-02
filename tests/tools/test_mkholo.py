@@ -363,6 +363,21 @@ def test_check_refuses_a_missing_name(tmp_path):
     assert r.returncode == 1 and "the label names B.HTP, which is not in the tape" in r.stdout
 
 
+def test_a_tape_with_no_label_is_valid_and_takes_its_folder_name(tmp_path):
+    # The format lets a tape go without a label: a terminal shows the
+    # folder's name as the title and lists the items by name.
+    build(tmp_path, {"B.TXT": "Second\nbody", "A.TXT": "First\nbody"})
+    os.remove(tmp_path / "T" / "TAPE.HTP")
+    tape = str(tmp_path / "T")
+    r = run("check", "--rimg", RIMG, tape)
+    assert r.returncode == mkholo.EX_OK and r.stdout == f"{tape}: ok\n", (r.stdout, r.stderr)
+    r = run("list", "--rimg", RIMG, tape)
+    assert r.returncode == mkholo.EX_OK, (r.stdout, r.stderr)
+    lines = r.stdout.splitlines()
+    assert lines[0] == "title: T"
+    assert [x.split()[1] for x in lines[1:]] == ["A.HTP", "B.HTP"]
+
+
 def test_check_of_a_missing_folder_is_an_io_error(tmp_path):
     build(tmp_path, {"A.TXT": "T\nbody"})
     missing = str(tmp_path / "NOPE")

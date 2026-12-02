@@ -27,6 +27,9 @@ list prints the tape's title and its items in the order a terminal shows.
 It fails on a folder that check refuses.
 check validates a tape folder: every .HTP file is a valid item of kind 4,
 or TAPE.HTP of kind 5, the label parses, and every name in it exists.
+A tape needs no label: without one its title is the folder's name and its
+items come in name order, as on a terminal. A folder with no item is a
+valid tape that holds no text.
 Every file name and every name in the label is NAME.HTP with NAME 1 to 8
 of A-Z, 0-9, _ and -: a name a terminal lists.
 
@@ -421,7 +424,9 @@ def check_folder(rimg, folder, base=None):
     if len(items) > ITEMS_MAX:
         raise TapeError("count", f"{folder}: {len(items)} items, more than {ITEMS_MAX}")
     order = tape_order(list(items), label)
-    return title, [(n, items[n][0], items[n][1]) for n in order]
+    # With no label, or a label with an empty title, a terminal shows the
+    # folder's name as the title.
+    return title or base.upper(), [(n, items[n][0], items[n][1]) for n in order]
 
 
 class Parser(argparse.ArgumentParser):
