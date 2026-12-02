@@ -163,7 +163,7 @@ mkholo.py check [--rimg PATH] FOLDER...
 
 `build` writes a tape folder: one text item `NAME.HTP` per `.TXT` file of `SOURCE` and the label `TAPE.HTP` with `--title` and the order. Without `ORDER.TXT`, the first line of each file is the entry title and the rest is the text, in name order. With `ORDER.TXT`, each line that is not blank and does not start with `#` holds a file name, spaces, and the entry title; every `.TXT` file must be listed once. Every file comes from the library's `rimg.py data`. An existing output folder may hold only the files the build writes again; a symbolic link in it, or as it, stops the build.
 
-`list` prints the title and the items in the order a terminal shows. `check` validates tape folders as the C module does, and refuses a label that `rimg.py data` would refuse: a name that is no `NAME.HTP`, a bad `start`, or one file named twice.
+`list` prints the title and the items in the order a terminal shows, and fails on a folder that `check` refuses. `check` validates tape folders as the C module does, and refuses a label that `rimg.py data` would refuse: a name that is no `NAME.HTP`, a bad `start`, or one file named twice. It also refuses a file name or a name in the label whose `NAME` is not 1 to 8 of `A-Z 0-9 _ -`, since a terminal does not list it. `build` refuses such a source name.
 
 Every command takes the first `rimg.py` of `--rimg`, `$ROBCO_CORE/tools/rimg.py`, then `external/robco-core/tools/rimg.py` beside the tool's own `tools/` folder.
 

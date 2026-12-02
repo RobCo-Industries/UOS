@@ -24,8 +24,11 @@ with a letter or a digit. If it exists, it may hold only files that the
 build writes again: an older build of the same tape. Anything else stops the build, and nothing is written.
 
 list prints the tape's title and its items in the order a terminal shows.
+It fails on a folder that check refuses.
 check validates a tape folder: every .HTP file is a valid item of kind 4,
 or TAPE.HTP of kind 5, the label parses, and every name in it exists.
+Every file name and every name in the label is NAME.HTP with NAME 1 to 8
+of A-Z, 0-9, _ and -: a name a terminal lists.
 
 The rimg layer comes from RobCo-Core's tools/rimg.py. Every command uses
 --rimg if given, else $ROBCO_CORE/tools/rimg.py if ROBCO_CORE is set and
@@ -153,6 +156,12 @@ def item_name(src):
         raise BadInput(f"{src}: no valid item name: 1 to 8 of A-Z, 0-9, _ and -,"
                        " then .TXT")
     return stem + ".HTP"
+
+
+def item_file_ok(name):
+    """NAME.HTP, any case, with NAME 1 to 8 of NAME_CHARS: a name a terminal lists."""
+    up = name.upper()
+    return up.endswith(".HTP") and 1 <= len(up) - 4 <= 8 and set(up[:-4]) <= NAME_CHARS
 
 
 def folder_name_ok(name):
@@ -345,14 +354,15 @@ def label_order(rimg, payload):
         return []
     # The rules of check_label() in rimg.py, with the key in the message.
     start = last.get((b"tape", b"start"))
-    if start is not None and not rimg.item_file_name(start):
+    if start is not None and (not rimg.item_file_name(start)
+                              or not item_file_ok(start.decode("ascii"))):
         raise TapeError("label", f"key start of [tape] is {start!r}, which is no NAME.HTP")
     order = []
     for i in range(1, ORDER_MAX + 1):
         v = last.get((b"items", b"%d" % i))
         if v is None:
             continue
-        if not rimg.item_file_name(v):
+        if not rimg.item_file_name(v) or not item_file_ok(v.decode("ascii")):
             raise TapeError("label", f"key {i} of [items] is {v!r}, which is no NAME.HTP")
         name = v.decode("ascii").upper()
         if name in order:
@@ -385,6 +395,8 @@ def check_folder(rimg, folder, base=None):
         path = os.path.join(folder, n)
         if not n.upper().endswith(".HTP") or not os.path.isfile(path):
             raise TapeError("file", f"{path}: no .HTP item")
+        if not item_file_ok(n):
+            raise TapeError("file", f"{path}: no item name a terminal lists")
         data = read_bytes(path)
         is_label = n.upper() == LABEL and len(data) >= 0x4C and data[0x48] == KIND_LABEL
         try:

@@ -334,6 +334,28 @@ def test_check_refuses_a_file_that_is_no_item(tmp_path):
     assert r.returncode == 1 and "NOTES.TXT: no .HTP item" in r.stdout
 
 
+@pytest.mark.parametrize("name", ["TOOLONGNAME.HTP", "BANG!.HTP", "A$B.HTP"])
+def test_check_and_list_refuse_an_item_name_a_terminal_does_not_list(tmp_path, name):
+    build(tmp_path, {"A.TXT": "T\nbody"})
+    (tmp_path / "T" / name).write_bytes((tmp_path / "T" / "A.HTP").read_bytes())
+    r = run("check", "--rimg", RIMG, str(tmp_path / "T"))
+    assert r.returncode == 1 and f"{name}: no item name a terminal lists" in r.stdout, r.stdout
+    r = run("list", "--rimg", RIMG, str(tmp_path / "T"))
+    assert r.returncode == 1 and name in r.stderr and r.stdout == "", r.stdout
+
+
+@pytest.mark.parametrize("payload, key", [
+    (b"version = 1\n\n[items]\n1 = BANG!.HTP\n", "1"),
+    (b"version = 1\n\n[tape]\nstart = A#.HTP\n\n[items]\n1 = A.HTP\n", "start"),
+])
+def test_check_refuses_a_label_name_a_terminal_does_not_list(tmp_path, rimg, monkeypatch,
+                                                             payload, key):
+    assert build(tmp_path, {"A.TXT": "T\nbody"}).returncode == 0
+    (tmp_path / "T" / "TAPE.HTP").write_bytes(sealed_label(rimg, payload, monkeypatch))
+    r = run("check", "--rimg", RIMG, str(tmp_path / "T"))
+    assert r.returncode == mkholo.EX_BAD and f"key {key}" in r.stdout, r.stdout
+
+
 def test_check_refuses_a_missing_name(tmp_path):
     build(tmp_path, {"A.TXT": "T\nbody", "B.TXT": "T\nbody"})
     os.remove(tmp_path / "T" / "B.HTP")
