@@ -239,19 +239,35 @@ def rimg_data(rimg, tmp, payload, kind, name, title, out):
         raise BadInput(msg)
 
 
+def write_new(path, data):
+    """Removes the old file and creates a new one. O_EXCL never follows a link put there."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
 def build_tape(rimg, title, source, out):
     """Writes the tape folder `out`. Writes nothing when any check fails."""
     tape_title(title)
     base = os.path.basename(os.path.normpath(out))
     if not folder_name_ok(base):
         raise BadInput(f"{base}: no tape folder name: 1 to 8 of A-Z, 0-9, _ and -")
+    if os.path.islink(os.path.normpath(out)):
+        raise BadInput(f"{out}: a symbolic link, not a folder")
     if os.path.exists(out) and not os.path.isdir(out):
         raise BadInput(f"{out}: not a folder")
     entries = collect(source)
     names = [n for n, _, _ in entries] + [LABEL]
     if os.path.isdir(out):
         for n in sorted(os.listdir(out)):
-            if n not in names or not os.path.isfile(os.path.join(out, n)):
+            path = os.path.join(out, n)
+            if os.path.islink(path):
+                raise BadInput(f"{out} holds {n}, a symbolic link")
+            if n not in names or not os.path.isfile(path):
                 raise BadInput(f"{out} holds {n}, which this build does not write")
     tmp = tempfile.mkdtemp(prefix="mkholo-")
     try:
@@ -267,7 +283,7 @@ def build_tape(rimg, title, source, out):
         check_folder(rimg, stage, base)
         os.makedirs(out, exist_ok=True)
         for n in names:
-            shutil.copyfile(os.path.join(stage, n), os.path.join(out, n))
+            write_new(os.path.join(out, n), read_bytes(os.path.join(stage, n)))
     finally:
         shutil.rmtree(tmp)
     return names

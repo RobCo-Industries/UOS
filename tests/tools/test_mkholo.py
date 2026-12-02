@@ -250,6 +250,25 @@ def test_output_folder_with_an_older_build_is_replaced(tmp_path):
     assert files_of(tmp_path / "T") == files_of(tmp_path / "FRESH" / "T")
 
 
+def test_output_folder_with_a_link_is_refused(tmp_path):
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"keep me")
+    (tmp_path / "T").mkdir()
+    os.symlink(outside, tmp_path / "T" / "A.HTP")
+    r = build(tmp_path, {"A.TXT": "T\nbody"})
+    assert r.returncode == mkholo.EX_BAD and "A.HTP" in r.stderr and "link" in r.stderr
+    assert outside.read_bytes() == b"keep me"
+    assert os.listdir(tmp_path / "T") == ["A.HTP"]
+
+
+def test_output_folder_that_is_a_link_is_refused(tmp_path):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "LINK").symlink_to(tmp_path / "real")
+    r = build(tmp_path, {"A.TXT": "T\nbody"}, out="LINK")
+    assert r.returncode == mkholo.EX_BAD and "link" in r.stderr
+    assert os.listdir(tmp_path / "real") == []
+
+
 def test_output_is_a_file(tmp_path):
     (tmp_path / "T").write_bytes(b"x")
     r = build(tmp_path, {"A.TXT": "T\nbody"})
