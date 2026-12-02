@@ -710,7 +710,7 @@ TEST(error_text)
     for (i = 0; i < HI_E_COUNT_OF; i++) {
         CHECK(hi_err_text(i) != NULL);
         CHECK(strlen(hi_err_text(i)) > 0);
-        CHECK(strlen(hi_err_text(i)) <= HF_REASON_MAX);
+        CHECK(strlen(hi_err_text(i)) <= HI_REASON_MAX);
     }
     CHECK_STR(hi_err_text(HI_OK), "no error");
     CHECK_STR(hi_err_text(-1), "unknown error");

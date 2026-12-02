@@ -1,5 +1,6 @@
 #include <robco/input.h>
 #include <robco/klibc.h>
+#include <robco/rimg.h>
 
 #include "holoscan.h"
 #include "vfs.h"
@@ -35,11 +36,11 @@ const char *hs_scan_name(hs_scan_t s)
     return (unsigned)s < HS_SCAN_NUM ? names[s] : "unknown";
 }
 
-hs_load_t hs_load_result(int read_rc, int hf_rc)
+hs_load_t hs_load_result(int read_rc, int hi_rc)
 {
     switch (read_rc) {
     case VFS_OK:
-        return hf_rc == HF_OK ? HS_LOAD_OK : HS_LOAD_DAMAGED;
+        return hi_rc == HI_OK ? HS_LOAD_OK : HS_LOAD_DAMAGED;
     case VFS_E_NOMEM:
         return HS_LOAD_NOMEM;
     case VFS_E_NOCARD:
@@ -57,7 +58,101 @@ hs_load_t hs_load_result(int read_rc, int hf_rc)
 
 int hs_read_err(int read_rc)
 {
-    return read_rc == VFS_E_TOOBIG ? HF_E_TOOBIG : HF_E_UNCHECKED;
+    return read_rc == VFS_E_TOOBIG ? HI_E_TOOBIG : HF_UNCHECKED;
+}
+
+int hs_tape_of(const vfs_entry_t *e, hf_tape_info_t *out)
+{
+    char name[HI_FOLDER_MAX + 1];
+
+    k_memset(out, 0, sizeof(*out));
+    out->err = HF_UNCHECKED;
+    if (e->is_dir) {
+        if (hi_folder_name(e->name, name) != 0) {
+            return 0;
+        }
+        k_snprintf(out->file, sizeof(out->file), "%s", name);
+        out->folder = 1;
+        return 1;
+    }
+    if (k_strcmp(e->type, "HTP") != 0 || e->name[0] == '\0') {
+        return 0;
+    }
+    k_snprintf(out->file, sizeof(out->file), "%.8s.HTP", e->name);
+    return 1;
+}
+
+void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t *l)
+{
+    t->title[0] = '\0';
+    t->err = HI_OK;
+    if (read_rc == VFS_E_NOTFOUND) {
+        t->label = HF_LABEL_NONE;
+    } else if (read_rc == VFS_E_TOOBIG ||
+               (read_rc == VFS_OK && (hi_rc != HI_OK || l == NULL || l->damaged))) {
+        t->label = HF_LABEL_DAMAGED;
+    } else if (read_rc == VFS_OK) {
+        t->label = HF_LABEL_OK;
+        k_snprintf(t->title, sizeof(t->title), "%s", l->title);
+    } else {
+        t->label = HF_LABEL_NONE;
+        t->err = HF_UNCHECKED;
+    }
+}
+
+const char *hs_label_name(const hf_tape_info_t *t)
+{
+    if (t->err == HF_UNCHECKED) {
+        return "unchecked";
+    }
+    return t->label == HF_LABEL_OK ? "ok" : t->label == HF_LABEL_DAMAGED ? "damaged" : "none";
+}
+
+static int is_label_file(const char *file)
+{
+    static const char label[] = HS_LABEL_FILE;
+    size_t i;
+
+    for (i = 0; label[i] != '\0'; i++) {
+        char c = file[i];
+
+        if (c >= 'a' && c <= 'z') {
+            c = (char)(c - 'a' + 'A');
+        }
+        if (c != label[i]) {
+            return 0;
+        }
+    }
+    return file[i] == '\0';
+}
+
+void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *data,
+                size_t len)
+{
+    hi_text_t t;
+    const uint8_t *b = data;
+
+    k_memset(it, 0, sizeof(*it));
+    k_snprintf(it->file, sizeof(it->file), "%s", file);
+    it->kind = is_label_file(file) ? RIMG_HOLO_LABEL : RIMG_HOLO_TEXT;
+    if (read_rc != VFS_OK) {
+        it->err = hs_read_err(read_rc);
+        if (it->err == HF_UNCHECKED) {
+            it->kind = RIMG_HOLO_TEXT;
+        }
+        return;
+    }
+    it->err = hi_text_open(data, len, &t);
+    if (it->err == HI_OK) {
+        it->kind = RIMG_HOLO_TEXT;
+        k_snprintf(it->title, sizeof(it->title), "%s", t.title);
+    } else if (it->err == HI_E_KIND) {
+        /* rimg_validate() passed: the header's kind is known. */
+        const uint8_t *k = b + RIMG_HDR_OFFSET + 0x28;
+
+        it->kind = (uint32_t)k[0] | ((uint32_t)k[1] << 8) | ((uint32_t)k[2] << 16) |
+                   ((uint32_t)k[3] << 24);
+    }
 }
 
 const char *hs_load_name(hs_load_t l)
@@ -85,7 +180,7 @@ const char *hs_load_text(hs_load_t l)
 
 void hs_loading_text(const char *file, char *buf, size_t size)
 {
-    k_snprintf(buf, size, "LOADING %.12s ...", file != NULL ? file : "");
+    k_snprintf(buf, size, "LOADING %.21s ...", file != NULL ? file : "");
 }
 
 static void put(char *line, const char *text)

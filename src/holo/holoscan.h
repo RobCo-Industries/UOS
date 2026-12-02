@@ -1,7 +1,7 @@
 /*
  * The holotape reader screen's own decisions, pure, prefix hs_: what the
  * folder scan found, the texts the screen adds to the model's layout, and
- * the words of the markers. The model itself is holofmt.h; the screen is
+ * the words of the markers. The model itself is holoread.h; the screen is
  * holoscr.c.
  */
 #ifndef UOS_HOLOSCAN_H
@@ -10,7 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "holofmt.h"
+#include "holoread.h"
+#include "vfs.h"
 
 /* What the scan of SYS$HOLO found. */
 typedef enum hs_scan {
@@ -35,22 +36,59 @@ typedef enum hs_load {
     HS_LOAD_NOMEM,          /* the heap has no room for the tape */
     HS_LOAD_NOCARD,         /* the card went away */
     HS_LOAD_GONE,           /* the file is not there any more */
-    HS_LOAD_DAMAGED,        /* a file too large, or hf_open() refused it */
+    HS_LOAD_DAMAGED,        /* a file too large, or hi_text_open() refused it */
     HS_LOAD_RETRY,          /* the read failed for a reason that is not the tape's bytes */
     HS_LOAD_NUM
 } hs_load_t;
 
 /* The load result for a read's return code and, when the read worked,
- * hf_open()'s code. A damaged tape is marked damaged in the list; the
- * others leave the list as it is. */
-hs_load_t hs_load_result(int read_rc, int hf_rc);
+ * hi_text_open()'s code. A damaged item is marked damaged in its list;
+ * the others leave the list as it is. */
+hs_load_t hs_load_result(int read_rc, int hi_rc);
 
-/* The tape's error code when a scan or load read fails before
- * hf_open() runs. Only VFS_E_TOOBIG says something about the tape itself:
- * HF_E_TOOBIG. Every other code (no memory, card busy or gone, file gone,
- * a read error that may pass, no access) gives HF_E_UNCHECKED: the list
- * shows the tape as not checked and opening it reads it again. */
+/* An item's state when a read fails before hi_text_open() runs. Only
+ * VFS_E_TOOBIG says something about the item itself: HI_E_TOOBIG. Every
+ * other code (no memory, card busy or gone, file gone, a read error that
+ * may pass, no access) gives HF_UNCHECKED: the list shows it as not
+ * checked and opening it reads it again. */
 int hs_read_err(int read_rc);
+
+/*
+ * One entry of the listing of SYS$HOLO. A folder whose name
+ * hi_folder_name() accepts is a tape folder; a .HTP file is a loose item.
+ * Fills *out with the name, the kind and the state HF_UNCHECKED, and
+ * returns 1, or returns 0 for anything else.
+ */
+int hs_tape_of(const vfs_entry_t *e, hf_tape_info_t *out);
+
+/* The label file of a tape folder. */
+#define HS_LABEL_FILE "TAPE.HTP"
+
+/*
+ * A tape folder after the scan read its label: `read_rc` from the read,
+ * and when it worked `hi_rc` and `l` from hi_label_open(). No file gives
+ * HF_LABEL_NONE. A file too large, refused, or not INI text gives
+ * HF_LABEL_DAMAGED and no title. A good label gives its title. A read
+ * that fails for another reason leaves the folder HF_UNCHECKED.
+ */
+void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t *l);
+
+/* "ok", "none", "damaged", or "unchecked" for a folder the scan could not read. */
+const char *hs_label_name(const hf_tape_info_t *t);
+
+/* .HTP files a terminal reads in one tape folder, at most. */
+#define HS_FOLDER_FILES 64u
+
+/*
+ * One file of a tape folder after the listing read it: `read_rc`, and the
+ * file's bytes when it worked. A text item gets its title. A file of
+ * another kind gets its header kind. A file that fails before its kind is
+ * known counts as kind 4, damaged, except TAPE.HTP, which counts as the
+ * label, kind 5. A read that fails for another reason leaves it
+ * HF_UNCHECKED, kind 4.
+ */
+void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *data,
+                size_t len);
 
 /* "ok", "nomem", "nocard", "gone", "damaged", "retry". */
 const char *hs_load_name(hs_load_t l);
@@ -69,8 +107,11 @@ void hs_apply(char lines[][HF_LINE_SIZE], int on_tape_list, hs_scan_t scan, uint
 /* The message row text for a load result, "" for HS_LOAD_OK. */
 const char *hs_load_text(hs_load_t l);
 
-/* The message row while a tape loads: "LOADING NAME.HTP ...". */
+/* The message row while a tape loads or lists: "LOADING PROCS/A.HTP ...". */
 void hs_loading_text(const char *file, char *buf, size_t size);
+
+/* The message row for ENTER on an item of another kind. */
+#define HS_FOREIGN_TEXT "THIS ITEM IS NOT FOR THIS TERMINAL."
 
 /* A key for the tape and entry lists. UP and DOWN move on a press or a
  * repeat. SELECT and RIGHT enter, BACK and LEFT go back: press only, so a

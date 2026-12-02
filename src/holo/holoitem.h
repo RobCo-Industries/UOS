@@ -4,8 +4,8 @@
 /*
  * Text items and tape labels: the kind 4 and kind 5 data items of
  * docs/spec/IMAGE_FORMAT.md in RobCo-Core, and the list of a tape folder.
- * Pure: the caller reads the files and owns all memory. Nothing in UOS
- * calls this module yet.
+ * Pure: the caller reads the files and owns all memory. The reader model
+ * is holoread.h.
  */
 
 #include <stddef.h>
@@ -13,9 +13,9 @@
 
 #include <robco/rimg.h>
 
-#include "holofmt.h"
-
 #define HI_TITLE_MAX    63u     /* META title, characters before the NUL */
+#define HI_NAME_MAX     12u     /* "NAME.HTP": an 8.3 name */
+#define HI_REASON_MAX   48u     /* characters of hi_err_text() */
 /*
  * A terminal reads an item file of at most 64 KiB, of either kind. The
  * payload may start after RIMG_DATA_END and bytes may follow it, so the
@@ -46,7 +46,7 @@ typedef enum hi_err {
     HI_E_COUNT_OF
 } hi_err_t;
 
-/* One line of text for a code, at most HF_REASON_MAX characters. */
+/* One line of text for a code, at most HI_REASON_MAX characters. */
 const char *hi_err_text(int code);
 
 /* A checked text item. Points into the caller's file; valid while it lives. */
@@ -60,7 +60,7 @@ typedef struct hi_text {
  * Checks one whole kind 4 file of `size` bytes, in this order: size, at
  * most HI_FILE_MAX, rimg_validate() steps 1 to 6 as a data item with no
  * slot, kind, format, payload size, 1 to RIMG_TEXT_MAX, META title. Returns the first failure. On HI_OK
- * fills *out. The bytes of the text are not checked: see hf_display_char().
+ * fills *out. The bytes of the text are not checked: see hf_display_char() in holoread.h.
  */
 int hi_text_open(const void *file, size_t size, hi_text_t *out);
 
@@ -68,7 +68,7 @@ int hi_text_open(const void *file, size_t size, hi_text_t *out);
 typedef struct hi_label {
     char title[HI_TITLE_MAX + 1];
     uint32_t count;                             /* names in order, 0 to 31 */
-    char order[HI_ORDER_MAX][HF_FILE_MAX + 1];  /* upper case, in key order */
+    char order[HI_ORDER_MAX][HI_NAME_MAX + 1];  /* upper case, in key order */
     int damaged;                                /* 1: payload is not INI text */
 } hi_label_t;
 

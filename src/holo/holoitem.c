@@ -173,7 +173,7 @@ static int name_char(char c)
     return 0;
 }
 
-static int label_name(const char *in, char out[HF_FILE_MAX + 1])
+static int label_name(const char *in, char out[HI_NAME_MAX + 1])
 {
     uint32_t i;
 
@@ -210,7 +210,7 @@ static uint32_t item_key(const char *k)
 
 typedef struct label_ctx {
     int version_ok;
-    char slot[HI_ORDER_MAX + 1][HF_FILE_MAX + 1]; /* by key; "" for none */
+    char slot[HI_ORDER_MAX + 1][HI_NAME_MAX + 1]; /* by key; "" for none */
 } label_ctx_t;
 
 static int label_key(const char *section, const char *key, const char *value, unsigned line,
@@ -253,7 +253,7 @@ int hi_label_open(const void *file, size_t size, hi_label_t *out)
     } else if (ctx.version_ok) {
         for (i = 1; i <= HI_ORDER_MAX; i++) {
             if (ctx.slot[i][0] != '\0') {
-                k_memcpy(l.order[l.count++], ctx.slot[i], HF_FILE_MAX + 1u);
+                k_memcpy(l.order[l.count++], ctx.slot[i], HI_NAME_MAX + 1u);
             }
         }
     }
