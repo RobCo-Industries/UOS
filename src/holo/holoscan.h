@@ -81,6 +81,30 @@ void hs_folder_label(hf_tape_info_t *t, int read_rc, int hi_rc, const hi_label_t
  */
 int hs_label_open(const void *file, size_t size, hi_label_t *out);
 
+/* What the listing of an open tape learned of its TAPE.HTP. */
+typedef struct hs_list_label {
+    int seen;               /* 1 once the listing read TAPE.HTP */
+    int read_rc;
+    int hi_rc;
+    hi_label_t label;
+} hs_list_label_t;
+
+void hs_list_label_init(hs_list_label_t *ll);
+
+/*
+ * One file the listing read. Keeps the first TAPE.HTP, any case, and opens
+ * it with hs_label_open(). Returns 1 when that label is good for the order.
+ */
+int hs_list_label_read(hs_list_label_t *ll, const char *file, int read_rc, const void *data,
+                       size_t len);
+
+/*
+ * The listing ended: the tape's title, label state and error state follow
+ * the label it read, as hs_folder_label() gives them. No TAPE.HTP is no
+ * label. The scan's view of the tape does not outlive an open.
+ */
+void hs_list_label_apply(const hs_list_label_t *ll, hf_tape_info_t *t);
+
 /* "ok", "none", "damaged", or "unchecked" for a folder the scan could not read. */
 const char *hs_label_name(const hf_tape_info_t *t);
 

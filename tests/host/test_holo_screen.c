@@ -228,7 +228,7 @@ TEST(folder_labels)
 }
 
 /* A sealed data item, enough for hi_text_open() and the header kind. */
-static uint8_t file[RIMG_DATA_END + 8];
+static uint8_t file[RIMG_DATA_END + 32];
 
 static void wr32(uint32_t off, uint32_t v)
 {
@@ -238,9 +238,10 @@ static void wr32(uint32_t off, uint32_t v)
     file[off + 3] = (uint8_t)(v >> 24);
 }
 
-static size_t item(uint32_t kind, const char *title)
+static size_t item_of(uint32_t kind, const char *title, const char *body)
 {
-    size_t size = RIMG_DATA_END + 4;
+    uint32_t blen = (uint32_t)strlen(body);
+    size_t size = RIMG_DATA_END + blen;
 
     memset(file, 0, sizeof(file));
     wr32(0, RIMG_DATA_STUB);
@@ -254,10 +255,15 @@ static size_t item(uint32_t kind, const char *title)
     wr32(RIMG_HDR_OFFSET + 0x28, kind);
     memcpy(file + RIMG_META_OFFSET, title, strlen(title));
     wr32(RIMG_DATA_OFFSET, RIMG_DATA_END);
-    wr32(RIMG_DATA_OFFSET + 4, 4);
-    memcpy(file + RIMG_DATA_END, "text", 4);
+    wr32(RIMG_DATA_OFFSET + 4, blen);
+    memcpy(file + RIMG_DATA_END, body, blen);
     wr32(RIMG_HDR_OFFSET + 0x1c, rimg_crc(file, (uint32_t)size));
     return size;
+}
+
+static size_t item(uint32_t kind, const char *title)
+{
+    return item_of(kind, title, "text");
 }
 
 TEST(label_file_of_another_kind)
@@ -329,6 +335,57 @@ TEST(items_of_a_kind_the_terminal_cannot_open)
     CHECK_EQ(t.label, HF_LABEL_NONE);
     n = item(RIMG_HOLO_LABEL, "Tape");
     CHECK_EQ(hs_label_open(file, n, &l), HI_OK);
+}
+
+TEST(an_open_reads_the_label_again)
+{
+    hf_reader_t r;
+    hf_tape_info_t t[1];
+    hf_item_info_t items[1];
+    hf_action_t a;
+    hs_list_label_t ll;
+    size_t n;
+
+    /* The scan could not read TAPE.HTP: the folder name is the title. */
+    memset(t, 0, sizeof(t));
+    strcpy(t[0].file, "PROCS");
+    t[0].folder = 1;
+    hs_folder_label(&t[0], VFS_E_READ, HI_OK, NULL);
+    layout(&r, t, 1);
+    CHECK_EQ(hf_reader_event(&r, HF_EV_ENTER, &a), HF_OK);
+    CHECK_EQ(a.kind, HF_ACT_LIST);
+    /* The open reads it well: the label gives the title and the state. */
+    hs_list_label_init(&ll);
+    n = item(RIMG_HOLO_TEXT, "Day one");
+    CHECK_EQ(hs_list_label_read(&ll, "A.HTP", VFS_OK, file, n), 0);
+    hs_item_of(&items[0], "A.HTP", VFS_OK, file, n);
+    n = item_of(RIMG_HOLO_LABEL, "Procedures", "version = 1\n");
+    CHECK_EQ(hs_list_label_read(&ll, "TAPE.HTP", VFS_OK, file, n), 1);
+    hs_list_label_apply(&ll, &t[0]);
+    CHECK_STR(hs_label_name(&t[0]), "ok");
+    CHECK_EQ(t[0].err, HI_OK);
+    CHECK_EQ(hf_reader_listed(&r, items, 1), HF_OK);
+    CHECK_EQ(hf_layout(&r, lines, HF_ROWS), HF_OK);
+    CHECK_STR(lines[1], "Tape: Procedures");
+    CHECK_EQ(hf_reader_event(&r, HF_EV_BACK, &a), HF_OK);
+    CHECK_EQ(hf_layout(&r, lines, HF_ROWS), HF_OK);
+    CHECK_STR(lines[3], "> PROCS        Procedures");
+    /* The other way round: a label gone at the open is no label. */
+    hs_list_label_init(&ll);
+    hs_list_label_apply(&ll, &t[0]);
+    CHECK_STR(hs_label_name(&t[0]), "none");
+    CHECK_STR(t[0].title, "");
+    /* A label damaged at the open is damaged. */
+    hs_list_label_init(&ll);
+    file[n - 1] ^= 1;
+    CHECK_EQ(hs_list_label_read(&ll, "tape.htp", VFS_OK, file, n), 0);
+    hs_list_label_apply(&ll, &t[0]);
+    CHECK_STR(hs_label_name(&t[0]), "damaged");
+    /* A read that fails at the open leaves it unchecked. */
+    hs_list_label_init(&ll);
+    CHECK_EQ(hs_list_label_read(&ll, "TAPE.HTP", VFS_E_READ, NULL, 0), 0);
+    hs_list_label_apply(&ll, &t[0]);
+    CHECK_STR(hs_label_name(&t[0]), "unchecked");
 }
 
 TEST(items_of_the_listing)

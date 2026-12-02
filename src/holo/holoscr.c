@@ -76,7 +76,8 @@ static struct {
     uint32_t nfiles, fnext, nitems;
     int list_rc;
     int listed;                 /* 1 once the folder's own listing ran */
-    hi_label_t label;
+    hi_label_t label;           /* the scan's */
+    hs_list_label_t ll;         /* the open tape's, from its listing */
     int have_label;
     /* The open item. */
     char *buf;                  /* from the heap */
@@ -365,7 +366,7 @@ static void list_end(const char *result)
         files[i].name = hs.all[i].file;
         files[i].kind = hs.all[i].kind;
     }
-    (void)hi_order(files, hs.nfiles, hs.have_label ? &hs.label : NULL, out, &nout, &left);
+    (void)hi_order(files, hs.nfiles, hs.have_label ? &hs.ll.label : NULL, out, &nout, &left);
     for (i = 0; i < nout; i++) {
         hs.items[i] = hs.all[out[i]];
         other += hs.items[i].kind != RIMG_HOLO_TEXT;
@@ -377,6 +378,8 @@ static void list_end(const char *result)
              "rc=%d",
              tape, result, (unsigned)hs.nfiles, (unsigned)nout, (unsigned)damaged,
              (unsigned)other, (unsigned)left, hs.list_rc);
+    /* The label just read wins over what the scan saw. */
+    hs_list_label_apply(&hs.ll, &hs.tapes[hs.open]);
     hs.st = ST_LIST;
     hs.msg[0] = '\0';
     (void)hf_reader_listed(&hs.r, hs.items, hs.nitems);
@@ -437,9 +440,7 @@ static void list_step(void *arg)
         rc = read_file(tape, file, &buf, &len, &us);
         hs_item_of(it, file, rc, buf, len);
     }
-    if (rc == VFS_OK && it->kind == RIMG_HOLO_LABEL && !hs.have_label &&
-        k_strcmp(it->file, HS_LABEL_FILE) == 0 && hi_label_open(buf, len, &hs.label) == HI_OK &&
-        !hs.label.damaged) {
+    if (hs_list_label_read(&hs.ll, it->file, rc, buf, len)) {
         hs.have_label = 1;
     }
     vfs_free(buf);
@@ -560,6 +561,7 @@ static void act(const hf_action_t *a)
         hs.open = a->tape;
         hs.listed = 0;
         hs.have_label = 0;
+        hs_list_label_init(&hs.ll);
         hs.nfiles = hs.fnext = hs.nitems = 0;
         hs.list_rc = VFS_OK;
         begin(ST_LISTING, hs.tapes[a->tape].file, list_step);

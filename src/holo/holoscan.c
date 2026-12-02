@@ -139,6 +139,33 @@ static int is_label_file(const char *file)
     return file[i] == '\0';
 }
 
+void hs_list_label_init(hs_list_label_t *ll)
+{
+    k_memset(ll, 0, sizeof(*ll));
+}
+
+int hs_list_label_read(hs_list_label_t *ll, const char *file, int read_rc, const void *data,
+                       size_t len)
+{
+    if (ll->seen || !is_label_file(file)) {
+        return 0;
+    }
+    ll->seen = 1;
+    ll->read_rc = read_rc;
+    ll->hi_rc = read_rc == VFS_OK ? hs_label_open(data, len, &ll->label) : HI_OK;
+    return read_rc == VFS_OK && ll->hi_rc == HI_OK && !ll->label.damaged;
+}
+
+void hs_list_label_apply(const hs_list_label_t *ll, hf_tape_info_t *t)
+{
+    if (!ll->seen) {
+        hs_folder_label(t, VFS_E_NOTFOUND, HI_OK, NULL);
+        return;
+    }
+    hs_folder_label(t, ll->read_rc, ll->hi_rc,
+                    ll->read_rc == VFS_OK && ll->hi_rc == HI_OK ? &ll->label : NULL);
+}
+
 void hs_item_of(hf_item_info_t *it, const char *file, int read_rc, const void *data,
                 size_t len)
 {
