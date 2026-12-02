@@ -210,9 +210,9 @@ Reads use the session's file context and privileges, or no privilege when nobody
 ## The tool
 
 ```
-mkholo.py build --title TEXT --out NAME.HTP [--rimg PATH] FOLDER
-mkholo.py list [--rimg PATH] NAME.HTP
-mkholo.py check [--rimg PATH] NAME.HTP...
+mkholo.py build --title TEXT --out FOLDER [--rimg PATH] SOURCE
+mkholo.py list [--rimg PATH] FOLDER
+mkholo.py check [--rimg PATH] FOLDER...
 ```
 
 `build` takes the `.TXT` files of `FOLDER` in name order. Without `ORDER.TXT`, the first line of each file is the entry name and the rest is the body. With `ORDER.TXT`, each line that is not blank and does not start with `#` holds a file name, spaces, and the entry name; the whole file is the body, and every `.TXT` file must be listed once.

@@ -267,18 +267,18 @@ A holotape is a `.HTP` file in `/UOS/HOLO`, which users see as `SYS$HOLO`. Every
 Build a tape from a folder of `.TXT` files, in one of two forms. Without an `ORDER.TXT` file, the first line of each file is the entry's name, the rest is its text, and files go in name order. With an `ORDER.TXT` file, each of its lines reads `FILE.TXT Entry name` and gives the order and the name, and the whole `.TXT` file is the entry's text: do not repeat the name on its first line. `ORDER.TXT` must list every `.TXT` file. The tool needs RobCo-Core's `tools/rimg.py`. It uses `--rimg PATH` if you give it. Otherwise it uses `$ROBCO_CORE/tools/rimg.py` if `ROBCO_CORE` is set. An empty `ROBCO_CORE` counts as not set. Otherwise it uses `external/robco-core/tools/rimg.py` in the UOS checkout it runs from. It never swaps a path you gave for another file: a `--rimg` path or a `ROBCO_CORE` folder without `rimg.py` stops the tool with exit code 3. It also stops with exit code 3 when it finds no `rimg.py` at all. The sources of the sample tapes are in `tools/holotapes/`:
 
 ```
-$ python3 tools/mkholo.py build --title "The rake with the longer handle" --out STORY.HTP tools/holotapes/STORY
-STORY.HTP: 1660 bytes
-$ python3 tools/mkholo.py list STORY.HTP
+$ python3 tools/mkholo.py build --title "The rake with the longer handle" --out STORY tools/holotapes/STORY
+STORY: 4 items and a label
+$ python3 tools/mkholo.py list STORY
 title: The rake with the longer handle
-01  The new technician  (332 bytes)
-02  The sound in the night  (328 bytes)
-03  The order sheet  (264 bytes)
-04  Winter  (280 bytes)
-$ python3 tools/mkholo.py check card/UOS/HOLO/*.HTP
-card/UOS/HOLO/PROCS.HTP: ok
-card/UOS/HOLO/STORY.HTP: ok
-card/UOS/HOLO/TECHLOG.HTP: ok
+01  1.HTP  The new technician  (332 bytes)
+02  2.HTP  The sound in the night  (328 bytes)
+03  3.HTP  The order sheet  (264 bytes)
+04  4.HTP  Winter  (280 bytes)
+$ python3 tools/mkholo.py check card/UOS/HOLO/*
+card/UOS/HOLO/PROCS: ok
+card/UOS/HOLO/STORY: ok
+card/UOS/HOLO/TECHLOG: ok
 ```
 
 `tests/tools/test_mkholo.py` checks that the tool and the reader in UOS agree. The format is in [holo](modules/holo.md#file-layout).
