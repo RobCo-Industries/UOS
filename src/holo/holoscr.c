@@ -854,7 +854,9 @@ static int cmd_holo(int argc, char **argv)
         return 0;
     }
     if (argc == 1 && k_strcmp(argv[0], "items") == 0) {
-        for (i = 0; hs.st != ST_CLOSED && hs.r.items != NULL && i < hs.r.nitems; i++) {
+        for (i = 0; hs.st != ST_CLOSED && hs.st != ST_SCAN && hs.r.items != NULL &&
+                    i < hs.r.nitems;
+             i++) {
             uos_quote_word(hs.items[i].title, word, sizeof(word));
             uos_maint_reply("item i=%u file=%s kind=%u err=%s title=%s", (unsigned)i,
                             hs.items[i].file, (unsigned)hs.items[i].kind,

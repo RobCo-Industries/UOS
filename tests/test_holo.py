@@ -526,6 +526,37 @@ def test_reader_with_a_session(board, hooks_image, need_mtools, tmp_path):
         assert rows
 
 
+def test_no_items_during_a_new_scan(board, hooks_image, need_mtools, tmp_path):
+    """A logout while an entry list shows closes the reader. During the scan of the
+    next reader, `holo list` and `holo items` print nothing of the reader before."""
+    item = text_item("Small", b"small\n")
+    extra = {f"/UOS/HOLO/T{i:02d}/A.HTP": item for i in range(28)}
+    with alone(hooks_image, board, card(tmp_path, card_tree(extra))) as vm:
+        wait_ready(vm)
+        wait_marker(vm, "login state=user", 1)
+        answer(vm, "sess login GUEST")
+        wait_marker(vm, "session screen=shell", 1)
+        open_reader(vm)
+        answer(vm, "holo pick 0")
+        wait_marker(vm, "holo op=items", 1)
+        assert item_list(vm)
+        answer(vm, "sess logout")
+        wait_marker(vm, "holo op=exit", 1)
+        wait_marker(vm, "login state=user", 2)
+        answer(vm, "sess login GUEST")
+        wait_marker(vm, "session screen=shell", 2)
+        answer(vm, "holo open")
+        seen = 0
+        deadline = time.monotonic() + TIMEOUT
+        while time.monotonic() < deadline and \
+                len([m for m in events(vm, "holo") if m.get("op") == "scan"]) < 2:
+            replies = batch(vm, ["holo state", "holo list", "holo items"])
+            if "state=scan" in replies[0][1][0].split():
+                seen += 1
+                assert replies[1][1] == [] and replies[2][1] == [], replies
+        assert seen, "the scan ended before a command saw it"
+
+
 def hold(vm, name, repeats):
     """A held key through the test-only `hold` command: a press, repeats, a release."""
     answer(vm, f"hold {name} {repeats}")

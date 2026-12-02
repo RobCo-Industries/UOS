@@ -153,6 +153,8 @@ Reads use the session's file context and privileges, or no privilege when nobody
 | `holo state` | `holo state= scan= screen= tapes= total= sel= entry= open= msg= pending=`. `state` is `closed`, `scan`, `list`, `listing`, `loading` or `reading`. `open` is the open item as in `op=load`, or `none`. `pending` counts input events not handled yet, posted commands and a running scan, listing or load |
 | `holo hog` | Test builds only: takes the heap until the largest text item does not fit; a second call gives it back |
 
+`holo list` and `holo items` print nothing while the reader is closed or scans.
+
 ## The tool
 
 ```
