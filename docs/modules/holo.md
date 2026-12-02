@@ -26,7 +26,7 @@ flowchart TD
 
 ## The files
 
-Items and labels are the data items of RobCo-Core `docs/spec/IMAGE_FORMAT.md`: "Data items", "Text payload" and "The label of a tape". A text item is kind 4, a label kind 5. `hi_text_open()` and `hi_label_open()` check a whole file in memory: size, at most `HI_FILE_MAX`, 65536 bytes, then `rimg_validate()` steps 1 to 6, kind, format 0, the payload size of the kind, and the META title. The title may be empty: the screen then shows the file name. A label's payload is INI text: `version = 1`, then `[items]` with keys 1 to 31 naming files in order. A label that does not parse is not an error: the title stands and the order is empty, with `damaged` set.
+Items and labels are the data items of RobCo-Core `docs/spec/IMAGE_FORMAT.md`: "Data items", "Text payload" and "The label of a tape". The rule that a folder right inside `/UOS/HOLO` is a tape is in the same file, "Stored tapes of a terminal". A text item is kind 4, a label kind 5. `hi_text_open()` and `hi_label_open()` check a whole file in memory: size, at most `HI_FILE_MAX`, 65536 bytes, then `rimg_validate()` steps 1 to 6, kind, format 0, the payload size of the kind, and the META title. The title may be empty: the screen then shows the file name. A label's payload is INI text: `version = 1`, then `[items]` with keys 1 to 31 naming files in order. A label that does not parse is not an error: the title stands and the order is empty, with `damaged` set.
 
 `hi_order()` lists one tape folder: the label's names first, in key order, each once, then the other files by the bytes of their upper case names. It hides kinds 2 and 5 and keeps 32. Every other kind shows.
 

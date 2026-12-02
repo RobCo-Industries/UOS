@@ -9,7 +9,7 @@ A tape is a folder right inside /UOS/HOLO. It holds one text item of kind 4
 per text, NAME.HTP, and a label TAPE.HTP of kind 5 with the tape's title
 and the order of the items. The format is in RobCo-Core's
 docs/spec/IMAGE_FORMAT.md: "Data items", "Text payload", "The label of a
-tape".
+tape" and "Stored tapes of a terminal".
 
 build takes the .TXT files of SOURCE in name order. With ORDER.TXT, each
 non-blank line not starting with '#' is "FILE.TXT Entry title" and gives
