@@ -1,0 +1,103 @@
+#ifndef UOS_HOLOITEM_H
+#define UOS_HOLOITEM_H
+
+/*
+ * Text items and tape labels: the kind 4 and kind 5 data items of
+ * docs/spec/IMAGE_FORMAT.md in RobCo-Core, and the list of a tape folder.
+ * Pure: the caller reads the files and owns all memory. Nothing in UOS
+ * calls this module yet.
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include <robco/rimg.h>
+
+#include "holofmt.h"
+
+#define HI_TITLE_MAX    63u     /* META title, characters before the NUL */
+#define HI_TEXT_FILE_MAX  (RIMG_DATA_END + RIMG_TEXT_MAX)
+#define HI_LABEL_FILE_MAX (RIMG_DATA_END + RIMG_LABEL_MAX)
+#define HI_FILE_MIN     (RIMG_HDR_OFFSET + RIMG_HDR_SIZE) /* what rimg_validate reads */
+#define HI_ORDER_MAX    31u     /* keys 1 to 31 of [items] */
+#define HI_ITEMS_MAX    32u     /* items a terminal lists */
+#define HI_FOLDER_MAX   8u      /* characters of a tape folder name */
+
+typedef enum hi_err {
+    HI_OK = 0,
+    HI_E_ARG,       /* NULL pointer */
+    HI_E_TOOBIG,    /* file larger than the kind allows */
+    HI_E_SHORT,     /* fewer bytes than the rimg header (rimg step 0) */
+    HI_E_MAGIC,     /* rimg step 1 */
+    HI_E_VERSION,   /* rimg step 2 */
+    HI_E_SIZE,      /* rimg step 3 */
+    HI_E_BOUNDS,    /* rimg step 4: header or data block of a data item */
+    HI_E_ABI,       /* rimg step 5 */
+    HI_E_CRC,       /* rimg step 6 */
+    HI_E_KIND,      /* subtype is not the kind asked for */
+    HI_E_FORMAT,    /* data block format is not 0 */
+    HI_E_PAYLOAD,   /* payload size outside the kind's range */
+    HI_E_TITLE,     /* META title unterminated, too long or not printable */
+    HI_E_COUNT_OF
+} hi_err_t;
+
+/* One line of text for a code, at most HF_REASON_MAX characters. */
+const char *hi_err_text(int code);
+
+/* A checked text item. Points into the caller's file; valid while it lives. */
+typedef struct hi_text {
+    char title[HI_TITLE_MAX + 1];   /* may be "": show the file name instead */
+    const char *text;               /* not NUL-terminated */
+    uint32_t len;                   /* 1 to RIMG_TEXT_MAX */
+} hi_text_t;
+
+/*
+ * Checks one whole kind 4 file of `size` bytes, in this order: size,
+ * rimg_validate() steps 1 to 6 as a data item with no slot, kind,
+ * format, payload size, META title. Returns the first failure. On HI_OK
+ * fills *out. The bytes of the text are not checked: see hf_display_char().
+ */
+int hi_text_open(const void *file, size_t size, hi_text_t *out);
+
+/* A checked label. Holds copies: the file may go once this returns. */
+typedef struct hi_label {
+    char title[HI_TITLE_MAX + 1];
+    uint32_t count;                             /* names in order, 0 to 31 */
+    char order[HI_ORDER_MAX][HF_FILE_MAX + 1];  /* upper case, in key order */
+    int damaged;                                /* 1: payload is not INI text */
+} hi_label_t;
+
+/*
+ * Checks one whole kind 5 file, by the same steps as hi_text_open() with
+ * the label's limits, then reads the payload by the spec's key table.
+ * A `version` other than 1, or none, gives an empty order. A payload that
+ * does not parse gives an empty order and damaged = 1. Neither is an
+ * error: the title stands.
+ */
+int hi_label_open(const void *file, size_t size, hi_label_t *out);
+
+/* One .HTP file of a tape folder. */
+typedef struct hi_file {
+    const char *name;   /* "INTRO.HTP", any case */
+    uint32_t kind;      /* header subtype */
+} hi_file_t;
+
+/*
+ * The list a terminal shows for one tape folder. `label` may be NULL.
+ * Hides TAPE.HTP and kinds 2 and 5. The label's names come first, in key
+ * order, each once; a name that matches no visible file is skipped. The
+ * rest follow, sorted by the bytes of their upper case names. Writes at
+ * most HI_ITEMS_MAX indexes into `files` to `out` and their count to
+ * *nout. *left_out gets the number of visible files that did not fit.
+ */
+int hi_order(const hi_file_t *files, uint32_t nfiles, const hi_label_t *label,
+             uint32_t out[HI_ITEMS_MAX], uint32_t *nout, uint32_t *left_out);
+
+/*
+ * A tape folder name: 1 to 8 characters of the stem set of hf_tape_name(),
+ * any case, no dot. Writes it upper case and returns 0; returns -1 for any
+ * other name and writes "".
+ */
+int hi_folder_name(const char *in, char out[HI_FOLDER_MAX + 1]);
+
+#endif

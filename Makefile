@@ -61,7 +61,8 @@ PURE_NAMED := src/console/conview.c \
               src/dcl/*.c \
               src/dev/devcfg.c src/dev/devsplan.c src/dev/devstate.c \
               src/hack/hack.c src/hack/hackui.c \
-              src/holo/holofmt.c src/holo/holoread.c src/holo/holoscan.c \
+              src/holo/holofmt.c src/holo/holoitem.c src/holo/holoread.c \
+              src/holo/holoscan.c \
               src/osk/osk.c \
               src/session/lockout.c src/session/login.c src/session/sha256.c \
               src/session/uaf.c \
