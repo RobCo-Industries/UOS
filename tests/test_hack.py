@@ -487,7 +487,7 @@ def test_fixed_seed_is_test_only(board, uos_image, hooks_image, need_mtools, tmp
         assert vm.script("hack seed 7", timeout=TIMEOUT).status == \
             "err usage hack start|move|select|back|state"
         assert vm.script("holo hog", timeout=TIMEOUT).status == \
-            "err usage holo open|list|pick <n>|state"
+            "err usage holo open|list|items|pick <n>|state"
         rng = [m for m in events(vm, "hack") if m.get("op") == "rng"][0]
         print(f"\nhack board={board} rng={rng['result']} rc={rng['rc']}")
         at_login(vm)
@@ -511,7 +511,7 @@ def holo_now(vm):
 def test_start_over_the_reader_is_refused(board, hooks_image, need_mtools, tmp_path):
     """`hack start` with the holotape reader open over the login prompt refuses with
     "covered". BACK closes the refusal alone: the reader is the top again with the
-    same tape open, and the login prompt does not restart. Once the reader closes,
+    same tape listed, and the login prompt does not restart. Once the reader closes,
     the game starts from the prompt."""
     with alone(hooks_image, board, hack_card(tmp_path, cfg())) as vm:
         wait_ready(vm)
@@ -520,7 +520,7 @@ def test_start_over_the_reader_is_refused(board, hooks_image, need_mtools, tmp_p
         wait_marker(vm, "holo op=scan", 1)
         holo_now(vm)
         answer(vm, "holo pick 1")
-        assert wait_marker(vm, "holo op=load", 1)["result"] == "ok"
+        assert wait_marker(vm, "holo op=items", 1)["result"] == "list"
         before = holo_now(vm)
         assert (before["state"], before["screen"]) == ("list", "entries"), before
         # One write: the refusal opens and closes in order.

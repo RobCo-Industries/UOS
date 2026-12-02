@@ -15,7 +15,8 @@
  *                      the index and the screen it was meant for travel in the call
  *   holo state         state= scan= screen= tapes= total= sel= entry= open= msg= pending=
  * Test builds only (UOS_TEST_HOOKS=1):
- *   holo hog           takes the heap until no item fits, or gives it back
+ *   holo hog           takes the heap until the largest text item does not fit,
+ *                      or gives it back
  * Markers: see docs/modules/holo.md.
  */
 
@@ -793,10 +794,11 @@ static void __attribute__((noinline)) uos_test_holo_hog(void)
     }
     for (;;) {
         k_heap_stats(&st);
-        if (st.largest_free < HI_FILE_MAX) {
+        /* Below RIMG_TEXT_MAX: the largest text item never fits. */
+        if (st.largest_free < RIMG_TEXT_MAX) {
             break;
         }
-        n = st.largest_free - HI_FILE_MAX / 2;
+        n = st.largest_free - RIMG_TEXT_MAX / 2;
         p = k_malloc(n);
         if (p == NULL) {
             break;

@@ -409,10 +409,11 @@ def test_each_entry_type(board, hooks_image, need_mtools, tmp_path):
         answer(vm, "key back")
         wait_marker(vm, "holo op=exit", 1)
         wait_menu(vm, state="menu", sel="4")
-        # holotape, a named tape: the reader opens on it.
+        # holotape, a named tape: the reader opens on it. STORY.HTP names the
+        # tape folder STORY.
         pick(vm, "One tape")
         assert wait_marker(vm, "holo op=want tape=STORY.HTP", 1)["result"] == "found"
-        assert wait_marker(vm, "holo op=load file=STORY.HTP", 1)["result"] == "ok"
+        assert wait_marker(vm, "holo op=items tape=STORY", 1)["result"] == "list"
         answer(vm, "key back")
         answer(vm, "key back")
         wait_marker(vm, "holo op=exit", 2)
