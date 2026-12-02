@@ -498,7 +498,7 @@ def test_the_reader_names_the_keys(board, kbd_names_image, need_mtools, tmp_path
         dump_until(vm, lambda r: r[29].strip() ==
                    "ALT+I/K move   RETURN open tape   BACK leave reader")
         answer(vm, "holo pick 1")
-        assert wait_marker(vm, "holo op=load", 1)["result"] == "ok"
+        assert wait_marker(vm, "holo op=items", 1)["result"] == "list"
         dump_until(vm, lambda r: r[29].strip() ==
                    "ALT+I/K move   RETURN read entry   BACK tape list")
 

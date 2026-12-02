@@ -247,7 +247,7 @@ What each kind of entry does:
 | a holotape | The holotape reader opens on that tape, or on the list. BACK returns. |
 | log out | Ends the session at once. |
 
-When something goes wrong, the message row says so in one line, such as `File DUTY.TXT not found`, `Bad menu file TOOLS.CFG (line 4)` or `No holotape STORY.HTP`. The menu stays usable.
+When something goes wrong, the message row says so in one line, such as `File DUTY.TXT not found`, `Bad menu file TOOLS.CFG (line 4)` or `No holotape STORY`. The menu stays usable.
 
 The menu is your whole session. You reach the command line only through a command entry that the menu offers.
 
@@ -257,13 +257,13 @@ Writing a menu is in the [administrator guide](ADMIN_GUIDE.md#writing-a-menu).
 
 ## Reading holotapes
 
-A holotape is a file on the terminal's card, in the folder `SYS$HOLO`. Each tape has a title and a few entries of text: logs, procedures, letters.
+A holotape is a folder on the terminal's card, in `SYS$HOLO`, or a single `.HTP` file there. Each tape has a title and a few entries of text: logs, procedures, letters. Tapes of the older one-file format do not read on this terminal: they show as damaged.
 
 Open the reader with `RUN HOLOTAPE` or `HOLOTAPE` at the `$` prompt, or with a holotape entry of your menu. `HOLOTAPE STORY` opens the tape `STORY` at once. A tape name is 1 to 8 letters, digits, `$`, `_` or `-`, then nothing or `.HTP`. Another name gives `%UOS-E-IVSPEC`. When the reader closes, the prompt or the menu comes back.
 
-The holotape reader lists the tapes by file name and title. Use `ALT` with `I` and `K`, UP and DOWN, to move the `>` mark, and `RETURN` or SELECT to open a tape. `ALT` with `L`, RIGHT, opens too. The terminal shows `LOADING` with the tape's name while it reads. A large tape can take a few seconds.
+The holotape reader lists the tapes by name and title. Use `ALT` with `I` and `K`, UP and DOWN, to move the `>` mark, and `RETURN` or SELECT to open a tape. `ALT` with `L`, RIGHT, opens too. The terminal shows `LOADING` with the tape's name while it reads.
 
-An open tape lists its entries by number and name. SELECT shows an entry. In the entry, UP and DOWN move one line, LEFT and RIGHT one page, and `HOME` and `END` jump to the top and the end. Press `BACK`, `ESC` or LEFT to go back to the list of entries, BACK again to close the tape, and BACK on the list of tapes to leave the reader.
+An open tape lists its entries by number and title. SELECT shows an entry. A tape of one entry, shown with `.HTP` after its name, opens that entry at once. In the entry, UP and DOWN move one line, LEFT and RIGHT one page, and `HOME` and `END` jump to the top and the end. Press `BACK`, `ESC` or LEFT to go back to the list of entries, BACK again to close the tape, and BACK on the list of tapes to leave the reader.
 
 A held UP or DOWN keeps moving, and a held arrow keeps paging an entry. A held SELECT or BACK acts once: press it again for the next step.
 
@@ -271,7 +271,10 @@ What the reader can tell you:
 
 | The screen says | Meaning |
 |---|---|
-| `DAMAGED:` and a reason, in place of a title | The tape is broken. It cannot be opened |
+| `DAMAGED:` and a reason, in place of a title | The tape or the entry is broken. It cannot be opened |
+| `(LABEL DAMAGED)` after a tape's name | The tape's title and order are lost. It still opens, entries by name |
+| `NOT FOR THIS TERMINAL` | The entry is not text, such as a recording. A terminal cannot play it |
+| `This tape holds no text.` | The tape has no entry a terminal can show |
 | `NOT CHECKED: select it to try again` | The reader could not read the tape when it opened, for example for lack of memory. Select it to try again |
 | `THIS HOLOTAPE COULD NOT BE READ NOW. TRY AGAIN.` | The card did not answer. Try again; if it goes on, check the card |
 | `No holotapes found in SYS$HOLO.` | The folder is empty |

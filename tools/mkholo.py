@@ -1,23 +1,43 @@
 #!/usr/bin/env python3
-"""Build, list and check UOS data holotapes. See docs/modules/holo.md.
+"""Build, list and check UOS tape folders. See docs/modules/holo.md.
 
-    mkholo.py build --title TEXT --out NAME.HTP [--rimg PATH] FOLDER
-    mkholo.py list [--rimg PATH] NAME.HTP
-    mkholo.py check [--rimg PATH] NAME.HTP...
+    mkholo.py build --title TEXT --out FOLDER [--rimg PATH] SOURCE
+    mkholo.py list [--rimg PATH] FOLDER
+    mkholo.py check [--rimg PATH] FOLDER...
 
-build takes the .TXT files of FOLDER in name order. With ORDER.TXT, each
+A tape is a folder right inside /UOS/HOLO. It holds one text item of kind 4
+per text, NAME.HTP, and a label TAPE.HTP of kind 5 with the tape's title
+and the order of the items. The format is in RobCo-Core's
+docs/spec/IMAGE_FORMAT.md: "Data items", "Text payload", "The label of a
+tape" and "Stored tapes of a terminal".
+
+build takes the .TXT files of SOURCE in name order. With ORDER.TXT, each
 non-blank line not starting with '#' is "FILE.TXT Entry title" and gives
 the order; every .TXT file must be listed. Without it, the first line of
-each file is the entry title and the rest is the body.
+each file is the entry title and the rest is the text. START.TXT gives the
+item START.HTP, with the entry title as its META title. The label takes
+--title as its title and names the items in order. Every file comes from
+`rimg.py data`, so the output holds no time, path or user name.
+
+FOLDER must be a tape folder name: 1 to 8 of A-Z, 0-9, _ and -, starting
+with a letter or a digit. If it exists, it may hold only files that the
+build writes again: an older build of the same tape. Anything else stops the build, and nothing is written.
+
+list prints the tape's title and its items in the order a terminal shows.
+It fails on a folder that check refuses.
+check validates a tape folder: every .HTP file is a valid item of kind 4,
+or TAPE.HTP of kind 5, the label parses, and every name in it exists.
+A tape needs no label: without one its title is the folder's name and its
+items come in name order, as on a terminal. A folder with no item is a
+valid tape that holds no text.
+Every file name and every name in the label is NAME.HTP with NAME 1 to 8
+of A-Z, 0-9, _ and -: a name a terminal lists.
 
 The rimg layer comes from RobCo-Core's tools/rimg.py. Every command uses
 --rimg if given, else $ROBCO_CORE/tools/rimg.py if ROBCO_CORE is set and
-not empty, else
-external/robco-core/tools/rimg.py beside this tools/ folder. A path given
-by --rimg or ROBCO_CORE that does not exist is an error, with no fallback.
-rimg.py seal and pack refuse data
-tapes because subtype 2 has no slot, so build reuses rimg.py's layout
-constants, title encoding and CRC and writes the header itself.
+not empty, else external/robco-core/tools/rimg.py beside this tools/
+folder. A path given by --rimg or ROBCO_CORE that does not exist is an
+error, with no fallback.
 
 Exit codes: 0 ok, 1 bad input or invalid tape, 2 a file cannot be read or
 written, 3 rimg.py not found, 64 usage.
@@ -26,31 +46,25 @@ written, 3 rimg.py not found, 64 usage.
 import argparse
 import importlib.util
 import os
-import struct
+import shutil
+import subprocess
 import sys
+import tempfile
 
 EX_OK, EX_BAD, EX_IO, EX_RIMG, EX_USAGE = 0, 1, 2, 3, 64
 
-PAYLOAD_OFFSET = 0x120
-SUBTYPE_DATA = 2
-STUB_WORD = 0xEAFFFFFE          # ARM "b ." : a data tape never runs
-ABI_VERSION = 1 << 16
-ARC_MAGIC = b"HTXT"
-ARC_VERSION = 1
-ARC_HDR = 8
-ENTRY_SIZE = 40
-NAME_FIELD = 32
-NAME_MAX = 31
+KIND_TEXT = 4
+KIND_LABEL = 5
 TITLE_FIELD = 64
 TITLE_MAX = 63
-ENTRIES_MAX = 32
-TEXT_MAX = 65536
-TAPE_MAX = PAYLOAD_OFFSET + ARC_HDR + ENTRIES_MAX * ENTRY_SIZE + ENTRIES_MAX * TEXT_MAX
-
-# Same names and order as hf_err_t in src/holo/holofmt.h.
-ERRORS = ["ok", "arg", "toobig", "io", "magic", "version", "size", "subtype", "bounds",
-          "abi", "crc", "title", "arcshort", "arcmagic", "arcver", "count", "table",
-          "name", "length", "range", "overlap"]
+ITEMS_MAX = 32          # items a terminal lists
+ORDER_MAX = 31          # keys 1 to 31 of [items]
+FILE_MAX = 65536        # HI_FILE_MAX in src/holo/holoitem.h
+FILE_MIN = 0x60         # HI_FILE_MIN: the bytes rimg_validate reads
+LABEL = "TAPE.HTP"
+# A terminal lists an item whose NAME is 1 to 8 of these. A folder name too.
+NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+FOLDER_CHARS = NAME_CHARS
 
 
 class BadInput(Exception):
@@ -58,6 +72,8 @@ class BadInput(Exception):
 
 
 class TapeError(Exception):
+    """name is the error name of hi_err_t, as tests/host/holocheck.c prints it."""
+
     def __init__(self, name, msg):
         super().__init__(msg)
         self.name = name
@@ -95,6 +111,7 @@ def load_rimg(path=None):
     spec = importlib.util.spec_from_file_location("rimg", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    mod.PATH = path
     return mod
 
 
@@ -106,36 +123,63 @@ def text_ok(raw):
     return all(0x20 <= c <= 0x7E or c in (9, 10, 13) for c in raw)
 
 
-def check_body(where, body, size=True):
-    for i, c in enumerate(body):
-        if not (0x20 <= c <= 0x7E or c in (9, 10, 13)):
-            raise BadInput(f"{where}: byte {c:#04x} at offset {i} is not printable ASCII,"
-                           " tab, CR or LF")
-    if size and len(body) > TEXT_MAX:
-        raise BadInput(f"{where}: entry is {len(body)} bytes, more than {TEXT_MAX}")
-
-
-def check_entry_title(where, title):
-    raw = title.encode("ascii", "replace")
-    if not title or not printable(raw) or any(ord(ch) > 0x7E for ch in title):
-        raise BadInput(f"{where}: entry title is empty or not printable ASCII")
-    if len(raw) > NAME_MAX:
-        raise BadInput(f"{where}: entry title is {len(raw)} characters, more than {NAME_MAX}")
-    return raw
-
-
 def read_bytes(path):
     with open(path, "rb") as f:
         return f.read()
 
 
+def check_title(where, title):
+    """A META title: 1 to 63 printable ASCII characters, so a NUL always ends it."""
+    raw = title.encode("ascii", "replace")
+    if not title or not printable(raw) or any(ord(ch) > 0x7E for ch in title):
+        raise BadInput(f"{where}: entry title is empty or not printable ASCII")
+    if len(raw) > TITLE_MAX:
+        raise BadInput(f"{where}: entry title is {len(raw)} characters, more than {TITLE_MAX}")
+    return title
+
+
+def tape_title(title):
+    try:
+        raw = title.encode("ascii")
+    except UnicodeEncodeError:
+        raise BadInput("tape title is not ASCII")
+    if not raw or not printable(raw):
+        raise BadInput("tape title is empty or not printable ASCII")
+    if len(raw) > TITLE_MAX:
+        raise BadInput(f"tape title is {len(raw)} characters, more than {TITLE_MAX}")
+    return title
+
+
+def item_name(src):
+    """START.TXT gives START.HTP. Refuses TAPE and any stem a terminal does not list."""
+    stem = src[:-4].upper()
+    if stem == "TAPE":
+        raise BadInput(f"{src}: the name TAPE is the label's")
+    if not 1 <= len(stem) <= 8 or not set(stem) <= NAME_CHARS:
+        raise BadInput(f"{src}: no valid item name: 1 to 8 of A-Z, 0-9, _ and -,"
+                       " then .TXT")
+    return stem + ".HTP"
+
+
+def item_file_ok(name):
+    """NAME.HTP, any case, with NAME 1 to 8 of NAME_CHARS: a name a terminal lists."""
+    up = name.upper()
+    return up.endswith(".HTP") and 1 <= len(up) - 4 <= 8 and set(up[:-4]) <= NAME_CHARS
+
+
+def folder_name_ok(name):
+    up = name.upper()
+    # The first is a letter or a digit: the directory parser refuses `-`.
+    return 1 <= len(up) <= 8 and set(up) <= FOLDER_CHARS and up[0] not in "_-"
+
+
 def collect(folder):
-    """Returns [(title bytes, body bytes)] from a folder."""
+    """Returns [(item name, title, text bytes)] from a source folder, in order."""
     names = sorted(n for n in os.listdir(folder)
                    if n.upper().endswith(".TXT") and n.upper() != "ORDER.TXT"
                    and os.path.isfile(os.path.join(folder, n)))
     order = next((n for n in os.listdir(folder) if n.upper() == "ORDER.TXT"), None)
-    entries = []
+    pairs = []
     if order is not None:
         raw = read_bytes(os.path.join(folder, order))
         if not text_ok(raw):
@@ -155,147 +199,234 @@ def collect(folder):
             if match in listed:
                 raise BadInput(f"{order} line {num}: {fname} is listed twice")
             listed.append(match)
-            body = read_bytes(os.path.join(folder, match))
-            check_body(match, body)
-            entries.append((check_entry_title(f"{order} line {num}", title), body))
+            pairs.append((match, check_title(f"{order} line {num}", title),
+                          read_bytes(os.path.join(folder, match))))
         missing = [n for n in names if n not in listed]
         if missing:
             raise BadInput(f"{order}: {missing[0]} is not listed")
     else:
         for n in names:
             data = read_bytes(os.path.join(folder, n))
-            check_body(n, data, size=False)
             nl = data.find(b"\n")
             first, body = (data, b"") if nl < 0 else (data[:nl], data[nl + 1:])
-            check_body(n, body)
-            title = first.rstrip(b"\r").strip().decode("ascii")
-            entries.append((check_entry_title(n, title), body))
-    if not entries:
+            first = first.rstrip(b"\r").strip()
+            if not printable(first):
+                raise BadInput(f"{n}: entry title is empty or not printable ASCII")
+            pairs.append((n, check_title(n, first.decode("ascii")), body))
+    if not pairs:
         raise BadInput(f"{folder}: no .TXT files")
-    if len(entries) > ENTRIES_MAX:
-        raise BadInput(f"{folder}: {len(entries)} entries, more than {ENTRIES_MAX}")
+    if len(pairs) > ITEMS_MAX:
+        raise BadInput(f"{folder}: {len(pairs)} texts, more than {ITEMS_MAX}")
+    entries, seen = [], set()
+    for src, title, body in pairs:
+        name = item_name(src)
+        if name in seen:
+            raise BadInput(f"{src}: a second source for {name}")
+        seen.add(name)
+        entries.append((name, title, body))
     return entries
 
 
-def archive(entries):
-    table_end = ARC_HDR + len(entries) * ENTRY_SIZE
-    out = bytearray(ARC_MAGIC + struct.pack("<HH", ARC_VERSION, len(entries)))
-    bodies = bytearray()
-    for title, body in entries:
-        out += title.ljust(NAME_FIELD, b"\0")
-        out += struct.pack("<II", table_end + len(bodies), len(body))
-        bodies += body
-    return bytes(out + bodies)
+def label_payload(names):
+    """The label's INI text. Keys end at 31: with 32 items the 32nd goes unnamed.
+
+    A terminal lists the items the label does not name after the named ones,
+    by the byte order of their upper case names. With one item left, that
+    order is the item alone, so it still comes last, as in the source order.
+    """
+    lines = ["version = 1", "", "[items]"]
+    for i, name in enumerate(names[:ORDER_MAX], 1):
+        # A value that starts with '#' would read as a comment.
+        lines.append(f'{i} = "{name}"' if name.startswith("#") else f"{i} = {name}")
+    return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def tape_title(rimg, title):
+def rimg_data(rimg, tmp, payload, kind, name, title, out):
+    """Runs `rimg.py data`. Its refusal becomes BadInput with its message."""
+    src = os.path.join(tmp, "payload")
+    with open(src, "wb") as f:
+        f.write(payload)
+    r = subprocess.run([sys.executable, rimg.PATH, "data", src, "-o", out, f"--kind={kind}",
+                        f"--name={name}", f"--title={title}"], capture_output=True, text=True)
+    if r.returncode != 0:
+        msg = r.stderr.strip().splitlines()[-1] if r.stderr.strip() else f"exit {r.returncode}"
+        raise BadInput(msg)
+
+
+def write_new(path, data):
+    """Removes the old file and creates a new one. O_EXCL never follows a link put there."""
     try:
-        raw = title.encode("ascii")
-    except UnicodeEncodeError:
-        raise BadInput("tape title is not ASCII")
-    if not raw or not printable(raw):
-        raise BadInput("tape title is empty or not printable ASCII")
-    if len(raw) > TITLE_MAX:
-        raise BadInput(f"tape title is {len(raw)} characters, more than {TITLE_MAX}")
-    return rimg.title_bytes(title)
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
 
 
-def short_name(out):
-    stem = os.path.splitext(os.path.basename(out))[0].upper()
-    raw = stem.encode("ascii", "replace")[:16]
-    return raw
+def build_tape(rimg, title, source, out):
+    """Writes the tape folder `out`. Writes nothing when any check fails."""
+    tape_title(title)
+    base = os.path.basename(os.path.normpath(out))
+    if not folder_name_ok(base):
+        raise BadInput(f"{base}: no tape folder name: 1 to 8 of A-Z, 0-9, _ and -,"
+                       " starting with a letter or a digit")
+    if os.path.islink(os.path.normpath(out)):
+        raise BadInput(f"{out}: a symbolic link, not a folder")
+    if os.path.exists(out) and not os.path.isdir(out):
+        raise BadInput(f"{out}: not a folder")
+    entries = collect(source)
+    names = [n for n, _, _ in entries] + [LABEL]
+    if os.path.isdir(out):
+        for n in sorted(os.listdir(out)):
+            path = os.path.join(out, n)
+            if os.path.islink(path):
+                raise BadInput(f"{out} holds {n}, a symbolic link")
+            if n not in names or not os.path.isfile(path):
+                raise BadInput(f"{out} holds {n}, which this build does not write")
+    tmp = tempfile.mkdtemp(prefix="mkholo-")
+    try:
+        stage = os.path.join(tmp, "out")
+        os.mkdir(stage)
+        for name, etitle, body in entries:
+            try:
+                rimg_data(rimg, tmp, body, "text", name[:-4], etitle, os.path.join(stage, name))
+            except BadInput as e:
+                raise BadInput(f"{name}: {e}")
+        rimg_data(rimg, tmp, label_payload(names[:-1]), "label", base.upper(), title,
+                  os.path.join(stage, LABEL))
+        check_folder(rimg, stage, base)
+        os.makedirs(out, exist_ok=True)
+        for n in names:
+            write_new(os.path.join(out, n), read_bytes(os.path.join(stage, n)))
+    finally:
+        shutil.rmtree(tmp)
+    return names
 
 
-def seal(rimg, title, name, payload):
-    """A sealed data tape: stub, header, META, payload."""
-    size = PAYLOAD_OFFSET + len(payload)
-    data = bytearray(size)
-    struct.pack_into("<I", data, 0, STUB_WORD)
-    struct.pack_into(rimg.HDR_FMT, data, rimg.HDR_OFFSET, rimg.MAGICS["ROBCO78"], 1,
-                     rimg.HDR_SIZE, rimg.FLAG_META, 0, size, size, 0, ABI_VERSION, 0,
-                     SUBTYPE_DATA, name, 0)
-    data[rimg.META_OFFSET:rimg.META_OFFSET + rimg.TITLE_SIZE] = tape_title(rimg, title)
-    data[PAYLOAD_OFFSET:] = payload
-    struct.pack_into("<I", data, rimg.CRC_OFFSET, rimg.image_crc(data, size))
-    return bytes(data)
+def title_ok(field):
+    """title_ok() of holoitem.c: 0 to 63 printable bytes, then NUL to the field's end."""
+    nul = field.find(b"\0")
+    return 0 <= nul <= TITLE_MAX and printable(field[:nul]) and not any(field[nul:])
 
 
-def build_tape(rimg, title, folder, out):
-    tape_title(rimg, title)
-    entries = collect(folder)
-    data = seal(rimg, title, short_name(out), archive(entries))
-    validate(rimg, data)
-    return data
+RIMG_NAMES = {"io": "short"}
 
 
-def field_ok(raw, maxlen):
-    nul = raw.find(b"\0")
-    if nul < 0:
-        return False
-    return 1 <= nul <= maxlen and printable(raw[:nul]) and not any(raw[nul:])
+def validate_item(rimg, data, kind):
+    """Mirrors item_open() of src/holo/holoitem.c check for check.
 
-
-def validate(rimg, data):
-    """Mirrors hf_open() check for check. Returns (title, [(name, body)])."""
+    Returns (title, payload) or raises TapeError with the C error name.
+    """
     size = len(data)
-    if size > TAPE_MAX:
-        raise TapeError("toobig", "tape file is too large")
-    if size < rimg.HDR_END:
-        raise TapeError("io", "tape file is too short")
-    h = rimg.parse_header(data)
-    if h["magic"] != rimg.MAGICS["ROBCO78"]:
-        raise TapeError("magic", "not a holotape")
-    if (h["hdr_version"] != 1 or h["hdr_size"] != rimg.HDR_SIZE
-            or h["flags"] != rimg.FLAG_META or h["reserved"] != 0):
-        raise TapeError("version", "unsupported tape header")
-    # rimg step 3: the library wants a data item to hold its 32-byte data
-    # block, so it refuses one under 0x140 bytes here.
-    min_size = rimg.DATA_END if h["subtype"] in rimg.DATA_KINDS.values() else PAYLOAD_OFFSET
-    if h["file_size"] != size or size < min_size:
-        raise TapeError("size", "tape size does not match the file")
-    if h["subtype"] != SUBTYPE_DATA:
-        raise TapeError("subtype", "not a data tape")
-    if h["load_addr"] != 0 or h["mem_size"] != size:
-        raise TapeError("bounds", "bad load address or memory size")
-    if h["abi_version"] >> 16 != 1:
-        raise TapeError("abi", "unsupported tape version")
-    if rimg.image_crc(data, size) != h["crc32"]:
-        raise TapeError("crc", "tape is damaged")
-    meta = data[rimg.META_OFFSET:rimg.META_OFFSET + TITLE_FIELD]
-    if not field_ok(meta, TITLE_MAX):
-        raise TapeError("title", "tape title is missing or not plain text")
-    pl = data[PAYLOAD_OFFSET:]
-    if len(pl) < ARC_HDR:
-        raise TapeError("arcshort", "tape holds no archive")
-    if pl[:4] != ARC_MAGIC:
-        raise TapeError("arcmagic", "archive magic is not HTXT")
-    version, count = struct.unpack_from("<HH", pl, 4)
-    if version != ARC_VERSION:
-        raise TapeError("arcver", "unsupported archive version")
-    if not 1 <= count <= ENTRIES_MAX:
-        raise TapeError("count", "entry count is not 1 to 32")
-    table_end = ARC_HDR + count * ENTRY_SIZE
-    if table_end > len(pl):
-        raise TapeError("table", "entry table runs past the tape end")
-    ents = []
-    for i in range(count):
-        e = pl[ARC_HDR + i * ENTRY_SIZE:ARC_HDR + (i + 1) * ENTRY_SIZE]
-        off, ln = struct.unpack_from("<II", e, NAME_FIELD)
-        if not field_ok(e[:NAME_FIELD], NAME_MAX):
-            raise TapeError("name", "entry name is missing or not plain text")
-        if ln > TEXT_MAX:
-            raise TapeError("length", "entry is longer than 64 KiB")
-        if off < table_end or off > len(pl) or ln > len(pl) - off:
-            raise TapeError("range", "entry text lies outside the tape")
-        ents.append((e[:NAME_FIELD].rstrip(b"\0").decode("ascii"), off, ln))
-    for i in range(count):
-        for j in range(i + 1, count):
-            _, ao, al = ents[i]
-            _, bo, bl = ents[j]
-            if al and bl and ao < bo + bl and bo < ao + al:
-                raise TapeError("overlap", "two entries share text")
-    title = meta.rstrip(b"\0").decode("ascii")
-    return title, [(n, pl[o:o + ln]) for n, o, ln in ents]
+    if size > FILE_MAX:
+        raise TapeError("toobig", "item file is too large")
+    if size < FILE_MIN:
+        raise TapeError("short", "item file is too short")
+    try:
+        h = rimg.validate(data, magic="ROBCO78")
+    except rimg.RimgError as e:
+        name = rimg.ERR_NAMES[e.code]
+        raise TapeError(RIMG_NAMES.get(name, name), {
+            "magic": "not a holotape item", "version": "unsupported item header",
+            "size": "item size does not match the file", "bounds": "bad data block or memory size",
+            "abi": "unsupported item version", "crc": "item is damaged",
+        }.get(name, "item file is too short"))
+    if h["subtype"] != kind:
+        raise TapeError("kind", "wrong kind of item")
+    d = rimg.parse_data(data)
+    if d["format"] != 0:
+        raise TapeError("format", "item needs a newer system")
+    top = rimg.TEXT_MAX if kind == KIND_TEXT else rimg.LABEL_MAX
+    off, ln = d["data_offset"], d["data_size"]
+    if not 1 <= ln <= top or off > size or ln > size - off:
+        raise TapeError("payload", "item payload has a bad size")
+    field = data[rimg.META_OFFSET:rimg.META_OFFSET + TITLE_FIELD]
+    if not title_ok(field):
+        raise TapeError("title", "item title is not plain text")
+    return field.split(b"\0", 1)[0].decode("ascii"), data[off:off + ln]
+
+
+def label_order(rimg, payload):
+    """The names of [items] by key, as hi_label_open() reads them, or None if it does not parse."""
+    keys = rimg.ini_keys(payload)
+    if keys is None:
+        return None
+    last = {(s, k): v for s, k, v in keys}
+    if last.get((b"", b"version")) != b"1":
+        return []
+    # The rules of check_label() in rimg.py, with the key in the message.
+    start = last.get((b"tape", b"start"))
+    if start is not None and (not rimg.item_file_name(start)
+                              or not item_file_ok(start.decode("ascii"))):
+        raise TapeError("label", f"key start of [tape] is {start!r}, which is no NAME.HTP")
+    order = []
+    for i in range(1, ORDER_MAX + 1):
+        v = last.get((b"items", b"%d" % i))
+        if v is None:
+            continue
+        if not rimg.item_file_name(v) or not item_file_ok(v.decode("ascii")):
+            raise TapeError("label", f"key {i} of [items] is {v!r}, which is no NAME.HTP")
+        name = v.decode("ascii").upper()
+        if name in order:
+            raise TapeError("label", f"key {i} of [items] names {name} a second time")
+        order.append(name)
+    return order
+
+
+def tape_order(names, label):
+    """hi_order() for items that are all kind 4: the label's names first, the rest by name."""
+    out = []
+    for n in label:
+        match = next((x for x in names if x.upper() == n), None)
+        if match is not None and match not in out:
+            out.append(match)
+    rest = sorted((x for x in names if x not in out), key=lambda x: x.upper().encode("ascii"))
+    return (out + rest)[:ITEMS_MAX]
+
+
+def check_folder(rimg, folder, base=None):
+    """Validates a tape folder. Returns (title, [(name, title, size)]) in the tape's order.
+
+    Raises TapeError with the path of the first bad file in its message.
+    """
+    base = base or os.path.basename(os.path.normpath(folder))
+    if not folder_name_ok(base):
+        raise TapeError("folder", f"{folder}: no tape folder name")
+    items, title, label = {}, "", []
+    for n in sorted(os.listdir(folder)):
+        path = os.path.join(folder, n)
+        if not n.upper().endswith(".HTP") or not os.path.isfile(path):
+            raise TapeError("file", f"{path}: no .HTP item")
+        if not item_file_ok(n):
+            raise TapeError("file", f"{path}: no item name a terminal lists")
+        data = read_bytes(path)
+        is_label = n.upper() == LABEL and len(data) >= 0x4C and data[0x48] == KIND_LABEL
+        try:
+            t, pl = validate_item(rimg, data, KIND_LABEL if is_label else KIND_TEXT)
+        except TapeError as e:
+            raise TapeError(e.name, f"{path}: {e.name}: {e}")
+        if is_label:
+            title = t
+            try:
+                label = label_order(rimg, pl)
+            except TapeError as e:
+                raise TapeError(e.name, f"{path}: {e}")
+            if label is None:
+                raise TapeError("label", f"{path}: the label does not parse as INI text")
+            present = {x.upper() for x in os.listdir(folder)} - {LABEL}
+            for name in label:
+                if name not in present:
+                    raise TapeError("label", f"{path}: the label names {name},"
+                                             " which is not in the tape")
+        else:
+            items[n] = (t, len(pl))
+    if len(items) > ITEMS_MAX:
+        raise TapeError("count", f"{folder}: {len(items)} items, more than {ITEMS_MAX}")
+    order = tape_order(list(items), label)
+    # With no label, or a label with an empty title, a terminal shows the
+    # folder's name as the title.
+    return title or base.upper(), [(n, items[n][0], items[n][1]) for n in order]
 
 
 class Parser(argparse.ArgumentParser):
@@ -306,20 +437,20 @@ class Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    p = Parser(prog="mkholo", description="Build, list and check UOS data holotapes.")
+    p = Parser(prog="mkholo", description="Build, list and check UOS tape folders.")
     sub = p.add_subparsers(dest="cmd", parser_class=Parser)
     sub.required = True
-    b = sub.add_parser("build", help="build a tape from a folder of .TXT files")
+    b = sub.add_parser("build", help="build a tape folder from a folder of .TXT files")
     b.add_argument("--title", required=True)
-    b.add_argument("--out", required=True)
+    b.add_argument("--out", required=True, metavar="FOLDER")
     b.add_argument("--rimg", metavar="PATH")
-    b.add_argument("folder")
-    li = sub.add_parser("list", help="show a tape's title and entries")
+    b.add_argument("source", metavar="SOURCE")
+    li = sub.add_parser("list", help="show a tape's title and items")
     li.add_argument("--rimg", metavar="PATH")
-    li.add_argument("tape")
-    c = sub.add_parser("check", help="validate tapes")
+    li.add_argument("tape", metavar="FOLDER")
+    c = sub.add_parser("check", help="validate tape folders")
     c.add_argument("--rimg", metavar="PATH")
-    c.add_argument("tapes", nargs="+")
+    c.add_argument("tapes", nargs="+", metavar="FOLDER")
     args = p.parse_args(argv)
 
     try:
@@ -330,33 +461,42 @@ def main(argv=None):
 
     try:
         if args.cmd == "build":
-            if not os.path.isdir(args.folder):
-                print(f"mkholo: error: {args.folder}: not a folder", file=sys.stderr)
+            if not os.path.isdir(args.source):
+                print(f"mkholo: error: {args.source}: not a folder", file=sys.stderr)
                 return EX_IO
-            data = build_tape(rimg, args.title, args.folder, args.out)
-            with open(args.out, "wb") as f:
-                f.write(data)
-            print(f"{args.out}: {len(data)} bytes")
+            names = build_tape(rimg, args.title, args.source, args.out)
+            print(f"{args.out}: {len(names) - 1} items and a label")
         elif args.cmd == "list":
-            title, ents = validate(rimg, read_bytes(args.tape))
+            if not os.path.isdir(args.tape):
+                print(f"mkholo: error: {args.tape}: not a folder", file=sys.stderr)
+                return EX_IO
+            title, items = check_folder(rimg, args.tape)
             print(f"title: {title}")
-            for i, (name, body) in enumerate(ents, 1):
-                print(f"{i:02d}  {name}  ({len(body)} bytes)")
+            for i, (name, t, size) in enumerate(items, 1):
+                print(f"{i:02d}  {name}  {t}  ({size} bytes)")
         else:
             rc = EX_OK
+            # A missing folder is an I/O error, as for build and list. It
+            # wins over an invalid tape, and the other folders are still
+            # checked.
+            missing = False
             for path in args.tapes:
+                if not os.path.isdir(path):
+                    print(f"mkholo: error: {path}: not a folder", file=sys.stderr)
+                    missing = True
+                    continue
                 try:
-                    validate(rimg, read_bytes(path))
+                    check_folder(rimg, path)
                     print(f"{path}: ok")
                 except TapeError as e:
-                    print(f"{path}: {e.name}: {e}")
+                    print(str(e))
                     rc = EX_BAD
-            return rc
+            return EX_IO if missing else rc
     except BadInput as e:
         print(f"mkholo: error: {e}", file=sys.stderr)
         return EX_BAD
     except TapeError as e:
-        print(f"mkholo: error: {args.tape}: {e.name}: {e}", file=sys.stderr)
+        print(f"mkholo: error: {e}", file=sys.stderr)
         return EX_BAD
     except OSError as e:
         print(f"mkholo: error: {e.filename}: {e.strerror}", file=sys.stderr)

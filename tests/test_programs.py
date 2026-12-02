@@ -3,6 +3,8 @@ BACK brings the prompt back; RUN HACK from a session shows the game's refusal;
 LOGIN with a user name asks only for the password; RUN with no name and a bad
 name; MAIL is an unknown verb."""
 
+import os
+
 from test_screens import at_prompt, at_shell_prompt, settled_rows, stack
 from test_shell import PASSWORDS, expect, n_marks, wait_marker, wait_state
 import pytest
@@ -45,10 +47,11 @@ def test_run_holotape_and_back(board, hooks_image, need_mtools, tmp_path):
         # The verb with a tape name opens the tape.
         expect(vm, "HOLOTAPE PROCS", "NORMAL")
         m = wait_marker(vm, "holo op=program", 2)
-        assert (m["tape"], m["rc"]) == ("PROCS.HTP", "0"), m
+        assert (m["tape"], m["rc"]) == ("PROCS", "0"), m
+        assert wait_marker(vm, "holo op=items", 1)["tape"] == "PROCS"
         dump_until(vm, lambda r: r[0] == "UOS HOLOTAPE READER")
         st = holo_state(vm)
-        assert (st["screen"], st["open"]) == ("entries", "PROCS.HTP"), st
+        assert (st["screen"], st["open"]) == ("entries", "none"), st
         key(vm, "back")
         key(vm, "back")
         wait_marker(vm, "holo op=exit", 2)
@@ -73,10 +76,12 @@ def refused(vm, line, rc, ident, programs):
 def test_names_are_never_cut(board, hooks_image, need_mtools, tmp_path):
     """A typed name is used whole or refused. A tape name is 1 to 8 characters,
     then nothing or .HTP: ABCDEFGH.HTPX and ABCDEFGHI give IVSPEC and never open
-    ABCDEFGH.HTP. ABCDEFGH, at the limit, opens; ABCDEFGZ is not on the card.
+    the tape ABCDEFGH. ABCDEFGH, at the limit, opens; ABCDEFGZ is not on the card.
     A user name over 16 and a program name over 12 are refused too."""
-    procs = open(f"{ROOT}/card/UOS/HOLO/PROCS.HTP", "rb").read()
-    extra = {"/UOS/HOLO/ABCDEFGH.HTP": procs}
+    procs = f"{ROOT}/card/UOS/HOLO/PROCS"
+    extra = {"/UOS/HOLO/ABCDEFGH/": b""}
+    extra.update({f"/UOS/HOLO/ABCDEFGH/{n}": open(f"{procs}/{n}", "rb").read()
+                  for n in os.listdir(procs)})
     with alone(hooks_image, board, card(tmp_path, card_tree(extra))) as vm:
         guest_shell(vm)
         refused(vm, "HOLOTAPE ABCDEFGH.HTPX", "IVSPEC", "%UOS-E-IVSPEC", 0)
@@ -87,10 +92,11 @@ def test_names_are_never_cut(board, hooks_image, need_mtools, tmp_path):
         # Exactly the limit, on the card: that tape opens.
         expect(vm, "HOLOTAPE abcdefgh", "NORMAL")
         m = wait_marker(vm, "holo op=program", 1)
-        assert (m["tape"], m["rc"]) == ("ABCDEFGH.HTP", "0"), m
+        assert (m["tape"], m["rc"]) == ("ABCDEFGH", "0"), m
         assert wait_marker(vm, "holo op=want", 1)["result"] == "found"
+        assert wait_marker(vm, "holo op=items", 1)["tape"] == "ABCDEFGH"
         dump_until(vm, lambda r: r[0] == "UOS HOLOTAPE READER")
-        assert holo_state(vm)["open"] == "ABCDEFGH.HTP"
+        assert holo_state(vm)["screen"] == "entries"
         key(vm, "back")
         key(vm, "back")
         wait_marker(vm, "holo op=exit", 1)

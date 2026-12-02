@@ -296,7 +296,7 @@ LIGHT1   LIGHT  GPIO25  ON     Hall lights
 
 ## HOLOTAPE
 
-Format: `HOLOTAPE [tape]`. Runs the `HOLOTAPE` program, as `RUN HOLOTAPE` does. A tape name is 1 to 8 of `A-Z 0-9 $ _ -`, any case, then nothing or `.HTP`. Any other name, a longer one among them, gives `%UOS-E-IVSPEC` and opens nothing: a name is never cut to fit. With a valid name the reader opens that tape once its scan ends; a tape the list does not hold leaves the list shown with `No holotape NAME.HTP`. A second parameter gives `%DCL-W-MAXPARM`.
+Format: `HOLOTAPE [tape]`. Runs the `HOLOTAPE` program, as `RUN HOLOTAPE` does. A tape name is 1 to 8 of `A-Z 0-9 $ _ -`, any case, then nothing or `.HTP`. Any other name, a longer one among them, gives `%UOS-E-IVSPEC` and opens nothing: a name is never cut to fit. With a valid name the reader opens that tape once its scan ends: the tape folder of that name first, then the loose file `NAME.HTP`, so `HOLOTAPE STORY.HTP` also opens the folder `STORY`. A tape the list does not hold leaves the list shown with `No holotape NAME`, the name as typed in upper case. A second parameter gives `%DCL-W-MAXPARM`.
 
 ## AUTHORIZE
 

@@ -62,7 +62,7 @@ Every module that tests privileges uses the bits of `src/kernel/uos_privs.h`: `S
 
 [hack](modules/hack.md): the password minigame. It parses the word lists, picks the candidates, builds the board and runs the game with its lockout timer. Pure files: `src/hack/hack.c`, and `hackui.c` for the screen's layout, keys and states, prefix `hg_`. Public header: `src/hack/hack.h`, prefix `hk_`. The screen's header is `hackscr.h`, see [Password game](#password-game).
 
-[holo](modules/holo.md): data holotapes. It validates a tape in memory, gives its title and entries, and runs the reader model. Pure files: `src/holo/holofmt.c`, `holoread.c`, and `holoscan.c` for the screen's scan and load results, prefix `hs_`. Public header: `src/holo/holofmt.h`, prefix `hf_`. The screen's header is `holoscr.h`, see [Holotape reader](#holotape-reader).
+[holo](modules/holo.md): holotapes, folders of text items. It checks items and labels in memory, orders a tape's items, and runs the reader model. Pure files: `src/holo/holoitem.c`, prefix `hi_`, `holoread.c`, prefix `hf_`, and `holoscan.c` for the screen's scan, listing and load results, prefix `hs_`. Public headers: `src/holo/holoitem.h` and `holoread.h`. The screen's header is `holoscr.h`, see [Holotape reader](#holotape-reader).
 
 ## Boot order
 
@@ -426,8 +426,8 @@ Every command each service registers. The `fs`, `readline`, `page` and `osk` com
 | `sh hold`, `sh park`, `sh prog` | `shell` | Test builds only: hold a command between two steps; hold a program's posted call; register and end a test program for `RUN` |
 | `sess login <user>` | `session` | Test builds only: a session with no password |
 | `button <key>` | `console` | Test builds only: a key from the GPIO source, which opens the on-screen keyboard during a read |
-| `holo open\|list\|pick <n>\|state` | `holo` | The holotape reader, see [Holotape reader](#holotape-reader) |
-| `holo hog` | `holo` | Test builds only: holds the heap until no tape fits, or gives it back |
+| `holo open\|list\|items\|pick <n>\|state` | `holo` | The holotape reader, see [Holotape reader](#holotape-reader) |
+| `holo hog` | `holo` | Test builds only: holds the heap until the largest text item does not fit, or gives it back |
 | `hack start\|move <dir> [n]\|select\|back\|state` | `hack` | The password game, see [Password game](#password-game) |
 | `hack seed <n>` | `hack` | Test builds only: the next games use a fixed seed |
 | `menu state\|msg\|show\|list\|pick <n>\|back` | `menu` | The terminal menu, see [Terminal menu](#terminal-menu) |
@@ -771,24 +771,27 @@ With `[input] knobs` on, the service also reads the two knobs and keeps the leve
 
 ### Holotape reader
 
-The `holo` service, `src/holo/holoscr.c`, registers the `holo` command. The reader is a screen: `holo_screen_start(done, ctx)` pushes it, loop only. It scans `SYS$HOLO`, one tape per loop pass, then shows the model's tape list.
+The `holo` service, `src/holo/holoscr.c`, registers the `holo` command. The reader is a screen: `holo_screen_start(done, ctx)` pushes it, loop only. It scans `SYS$HOLO`, one tape per loop pass, then shows the model's tape list. A tape is a folder of text items with a label, or one loose text item.
 
-Reads use `vfs_list()` and `vfs_read_all()` with the session's context and privileges. `SYS$HOLO` is readable by every user in the access table and the tape format has no rule of its own, so any user reads tapes, and a later access rule applies here too. With nobody logged in, the reader reads as a user with no privilege and no home.
+Reads use `vfs_list()` and `vfs_read_all()` with the session's context and privileges, through `SYS$HOLO` specifications such as `SYS$HOLO:[.PROCS]START.HTP`. `SYS$HOLO` and its folders are readable by every user in the access table and the tape format has no rule of its own, so any user reads tapes, and a later access rule applies here too. With nobody logged in, the reader reads as a user with no privilege and no home.
 
 ```mermaid
 stateDiagram-v2
     [*] --> scan: holo_screen_start
     scan --> list: one tape per loop pass
-    list --> loading: ENTER on a good tape
-    loading --> list: the read and hf_reader_loaded
-    list --> reading: ENTER on an entry, the pager
+    list --> listing: ENTER on a tape folder
+    listing --> list: one file per loop pass, then the entry list
+    listing --> list: BACK
+    list --> loading: ENTER on a good text item
+    loading --> reading: the read and hf_reader_loaded, the pager
+    loading --> list: a failed read or check
     reading --> list: the pager closes, BACK to the model
     list --> [*]: BACK on the tape list
 ```
 
-A tape loads in one `vfs_read_all()` call, so the screen first draws `LOADING NAME.HTP ...` and posts the read to the next pass. A tape of `HF_TAPE_MAX` bytes took 0.51 to 0.60 s, 56 to 64 ticks, on raspi0, raspi1ap and raspi2b in QEMU over two runs, and 2.7 to 3.0 s, 276 to 301 ticks, on raspi3b. The scan reads each tape whole too, with `Scanning SYS$HOLO ...` on screen. During such a read the loop does not run: input waits in the input layer, timers fire late, and the device service's software watchdog sees no kick for that long. Its limit is 15 s, so it does not fire. These are QEMU numbers.
+An item loads in one `vfs_read_all()` call, so the screen first draws `LOADING PROCS/START.HTP ...` and posts the read to the next pass. The largest text item, 33088 bytes, took 12 ms, one tick, on raspi2b in QEMU. The scan reads one label or loose item per pass, and the listing of a tape one file per pass, with the screen alive. The other boards were not measured for this format.
 
-The states a person can meet: no card, no `HOLO` folder, no tape, a damaged tape listed as damaged, more tapes than the 25 rows of the window (the window scrolls), more than 32 tapes (the list keeps the first 32 and says so), a tape damaged since the scan, a card taken out, and no heap for the tape.
+The states a person can meet: no card, no `HOLO` folder, no tape, a tape with no text, a damaged item or label, an item of another kind, more tapes than the 25 rows of the window (the window scrolls), more than 32 tapes or items (the list keeps the first 32 and says so for tapes), an item damaged since the scan, a card taken out, and no heap for the item.
 
 ### Terminal menu
 
@@ -818,7 +821,7 @@ Each action and what answers it:
 | `text` | `vfs_read_all()`, then `con_page_text()` with the menu as owner | the same read lines; `Cannot show NAME now` when a pager is open |
 | `command` | `sh_run_line_on()` with `SH_RUN_CAPTURE`. The output opens in the pager. The final message shows on the message row | the command's own message, such as `%UOS-E-FNF`; `A command is running: try again` |
 | `device` | `devs_command()` with the user's privileges and name | `NAME: <the device service's message>` |
-| `holotape` | `hf_tape_name()`, `vfs_exists()` on `SYS$HOLO:NAME.HTP`, then `holo_screen_start_tape()` | `Not a holotape name: NAME`, `No holotape NAME.HTP`, `The holotape reader is busy` |
+| `holotape` | `hf_tape_name()`, `vfs_exists()` on the folder `SYS$HOLO:[.NAME]`, then on `SYS$HOLO:NAME.HTP`, then `holo_screen_start_tape()` | `Not a holotape name: NAME`, `No holotape NAME`, `The holotape reader is busy` |
 | `logout` | `sess_logout(SESS_END_USER)` | none |
 
 Every file is read in the key's own loop pass, up to 64 KiB. The menu follows the held-key rule: `tui_map_key()` lets only UP and DOWN repeat. Ctrl-C while a command runs calls `sh_cancel()`.
@@ -1031,10 +1034,10 @@ QEMU does not model caches, so the MMU change cannot show a speed-up there. A re
 
 UOS builds RobCo-Core with one file system volume, `ROBCO_FS_VOLUMES` 1 in `src/kernel/robco_config.h`. It mounts one card and has no holotape slot, so the library's second slot would only cost about 590 bytes of BSS.
 
-The pure files allocate nothing. The file system's whole-file reads take their buffers from the heap. The holotape reader holds one tape there while it is open, up to `HF_TAPE_MAX`, 2098728 bytes, and the pager holds a copy of the entry it shows, up to 64 KiB. The password game keeps its list and board in static memory, about 5 KiB.
+The pure files allocate nothing. The file system's whole-file reads take their buffers from the heap. The holotape reader holds one item there while it is open, up to 65537 bytes, and keeps the titles and kinds of a listed tape in 15024 bytes of static memory. The pager holds a copy of the item it shows, up to 64 KiB. The password game keeps its list and board in static memory, about 5 KiB.
 
 ## Pending library features
 
 These wait on RobCo-Core changes and a pin bump. The pin `c0bee99` still lacks them.
 
-- Data tapes in `rimg`. `rimg_validate()` cannot accept a data tape, subtype 2, because it looks up a slot first and subtype 2 has none. `tools/rimg.py seal` and `pack` refuse subtype 2 for the same reason. The holo module works around both: `holofmt.c` checks the slot rules itself, and `tools/mkholo.py` writes the header itself. See [holo](modules/holo.md).
+- Data items in `rimg`. The library's `rimg_validate()` checks text items and labels as data items with no slot, and `tools/rimg.py data` builds them, so the holo module and `tools/mkholo.py` write no header of their own. See [holo](modules/holo.md).

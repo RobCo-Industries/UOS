@@ -134,7 +134,7 @@ def test_refusal_and_pager_over_the_reader(board, hooks_image, need_mtools, tmp_
         answer(vm, "holo open")
         wait_marker(vm, "holo op=scan", 1)
         answer(vm, "holo pick 1")
-        assert wait_marker(vm, "holo op=load", 1)["result"] == "ok"
+        assert wait_marker(vm, "holo op=items", 1)["result"] == "list"
         before = settled_rows(vm)
         out = batch(vm, ["hack start", "hack back"])
         assert [status for status, _ in out] == ["ok", "ok"], out
