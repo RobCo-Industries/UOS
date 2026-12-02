@@ -278,10 +278,10 @@ static int name_cmp(const char *a, const char *b)
     }
 }
 
+/* Hidden by kind alone: a TAPE.HTP of kind 4 is a text item. */
 static int visible(const hi_file_t *f)
 {
-    return f->kind != RIMG_HOLO_DATA && f->kind != RIMG_HOLO_LABEL &&
-           name_cmp(f->name, RIMG_LABEL_FILE) != 0;
+    return f->kind != RIMG_HOLO_DATA && f->kind != RIMG_HOLO_LABEL;
 }
 
 static int listed(const uint32_t *out, uint32_t n, uint32_t idx)
@@ -323,6 +323,7 @@ int hi_order(const hi_file_t *files, uint32_t nfiles, const hi_label_t *label,
         }
     }
     /* The rest, kept sorted by insertion. Equal names keep folder order. */
+    /* A stored tape of a terminal lists the items its label does not name by name, so a tool can predict the order. */
     head = n;
     for (i = 0; i < nfiles; i++) {
         if (!visible(&files[i]) || listed(out, head, i)) {

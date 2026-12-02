@@ -89,7 +89,7 @@ typedef struct hi_file {
 
 /*
  * The list a terminal shows for one tape folder. `label` may be NULL.
- * Hides TAPE.HTP and kinds 2 and 5. The label's names come first, in key
+ * Hides kinds 2 and 5, by kind alone: a TAPE.HTP of kind 4 shows. The label's names come first, in key
  * order, each once; a name that matches no visible file is skipped. The
  * rest follow, sorted by the bytes of their upper case names. Writes at
  * most HI_ITEMS_MAX indexes into `files` to `out` and their count to

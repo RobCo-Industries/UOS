@@ -565,12 +565,28 @@ TEST(order_hidden_kinds)
     const char *const names[] = { "TAPE.HTP", "L.HTP" };
     hi_label_t l;
 
+    /* Hidden by kind alone: TAPE.HTP of kind 4 is a text item. */
     set_order(&l, names, 2);
     CHECK_EQ(hi_order(f, 7, &l, out, &nout, &left), HI_OK);
-    CHECK_EQ(nout, 3);
-    CHECK_EQ(out[0], 4);
-    CHECK_EQ(out[1], 6);
-    CHECK_EQ(out[2], 5);
+    CHECK_EQ(nout, 4);
+    CHECK_EQ(out[0], 0);
+    CHECK_EQ(out[1], 4);
+    CHECK_EQ(out[2], 6);
+    CHECK_EQ(out[3], 5);
+}
+
+TEST(order_tape_name_of_kind_4)
+{
+    const hi_file_t lone[] = { { "TAPE.HTP", 4 } };
+    const hi_file_t two[] = { { "A.HTP", 4 }, { "TAPE.HTP", 5 }, { "B.HTP", 4 } };
+
+    CHECK_EQ(hi_order(lone, 1, NULL, out, &nout, &left), HI_OK);
+    CHECK_EQ(nout, 1);
+    CHECK_EQ(out[0], 0);
+    CHECK_EQ(hi_order(two, 3, NULL, out, &nout, &left), HI_OK);
+    CHECK_EQ(nout, 2);
+    CHECK_EQ(out[0], 0);
+    CHECK_EQ(out[1], 2);
 }
 
 TEST(order_33_items)
