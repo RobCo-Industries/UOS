@@ -560,6 +560,34 @@ TEST(order_33_items)
     CHECK_EQ(out[31], 2);
 }
 
+TEST(order_32_shown_and_hidden)
+{
+    static char names[36][13];
+    hi_file_t f[36];
+    uint32_t i;
+
+    /* Hidden items sort first by name but take no place. */
+    for (i = 0; i < 32; i++) {
+        snprintf(names[i], sizeof(names[i]), "S%02u.HTP", (unsigned)i);
+        f[i].name = names[i];
+        f[i].kind = 4;
+    }
+    f[32].name = "A.HTP";
+    f[32].kind = 2;
+    f[33].name = "B.HTP";
+    f[33].kind = 5;
+    f[34].name = "TAPE.HTP";
+    f[34].kind = 5;
+    f[35].name = "C.HTP";
+    f[35].kind = 2;
+    CHECK_EQ(hi_order(f, 36, NULL, out, &nout, &left), HI_OK);
+    CHECK_EQ(nout, 32);
+    CHECK_EQ(left, 0);
+    for (i = 0; i < 32; i++) {
+        CHECK_EQ(out[i], i);
+    }
+}
+
 TEST(order_case_only)
 {
     const hi_file_t f[] = {
@@ -597,8 +625,10 @@ TEST(folder_name)
 
     CHECK_EQ(hi_folder_name("journal", o), 0);
     CHECK_STR(o, "JOURNAL");
-    CHECK_EQ(hi_folder_name("A$_-9", o), 0);
-    CHECK_STR(o, "A$_-9");
+    CHECK_EQ(hi_folder_name("a_-9", o), 0);
+    CHECK_STR(o, "A_-9");
+    CHECK_EQ(hi_folder_name("A$B", o), -1);
+    CHECK_STR(o, "");
     CHECK_EQ(hi_folder_name("ABCDEFGH", o), 0);
     CHECK_STR(o, "ABCDEFGH");
     CHECK_EQ(hi_folder_name("", o), -1);
