@@ -550,8 +550,11 @@ def test_no_items_during_a_new_scan(board, hooks_image, need_mtools, tmp_path):
         deadline = time.monotonic() + TIMEOUT
         while time.monotonic() < deadline and \
                 len([m for m in events(vm, "holo") if m.get("op") == "scan"]) < 2:
-            replies = batch(vm, ["holo state", "holo list", "holo items"])
-            if "state=scan" in replies[0][1][0].split():
+            # The scan can end between two commands of one batch. Only a batch
+            # that the scan covers whole counts: the state is asked before and
+            # after the two commands under test.
+            replies = batch(vm, ["holo state", "holo list", "holo items", "holo state"])
+            if all("state=scan" in replies[i][1][0].split() for i in (0, 3)):
                 seen += 1
                 assert replies[1][1] == [] and replies[2][1] == [], replies
         assert seen, "the scan ended before a command saw it"
